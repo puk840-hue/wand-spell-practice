@@ -1,0 +1,399 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">
+<html>
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+  <meta http-equiv="Content-Style-Type" content="text/css">
+  <title></title>
+  <meta name="Generator" content="Cocoa HTML Writer">
+  <meta name="CocoaVersion" content="2685.4">
+  <style type="text/css">
+    p.p1 {margin: 0.0px 0.0px 0.0px 28.9px; text-indent: -28.9px; font: 12.0px Menlo; color: #800080}
+    p.p2 {margin: 0.0px 0.0px 0.0px 28.9px; text-indent: -28.9px; font: 12.0px Menlo; color: #800080; min-height: 14.0px}
+    p.p3 {margin: 0.0px 0.0px 0.0px 43.3px; text-indent: -43.4px; font: 12.0px Menlo; color: #800080}
+    p.p4 {margin: 0.0px 0.0px 0.0px 57.8px; text-indent: -57.8px; font: 12.0px Menlo; color: #800080}
+    p.p5 {margin: 0.0px 0.0px 0.0px 72.2px; text-indent: -72.2px; font: 12.0px Menlo; color: #800080}
+    p.p6 {margin: 0.0px 0.0px 0.0px 86.7px; text-indent: -86.7px; font: 12.0px Menlo; color: #800080}
+    p.p7 {margin: 0.0px 0.0px 0.0px 101.1px; text-indent: -101.2px; font: 12.0px Menlo; color: #800080}
+    p.p8 {margin: 0.0px 0.0px 0.0px 57.8px; text-indent: -57.8px; font: 12.0px Menlo; color: #800080; min-height: 14.0px}
+    p.p9 {margin: 0.0px 0.0px 0.0px 72.2px; text-indent: -72.2px; font: 12.0px Menlo; color: #800080; min-height: 14.0px}
+    p.p10 {margin: 0.0px 0.0px 0.0px 115.5px; text-indent: -115.6px; font: 12.0px Menlo; color: #800080}
+    p.p11 {margin: 0.0px 0.0px 0.0px 130.0px; text-indent: -130.1px; font: 12.0px Menlo; color: #800080}
+    p.p12 {margin: 0.0px 0.0px 0.0px 144.4px; text-indent: -144.5px; font: 12.0px Menlo; color: #800080}
+    p.p13 {margin: 0.0px 0.0px 0.0px 158.9px; text-indent: -158.9px; font: 12.0px Menlo; color: #800080}
+    p.p14 {margin: 0.0px 0.0px 0.0px 173.3px; text-indent: -173.4px; font: 12.0px Menlo; color: #800080}
+    p.p15 {margin: 0.0px 0.0px 0.0px 158.9px; text-indent: -158.9px; font: 12.0px Menlo; color: #800080; min-height: 14.0px}
+    p.p16 {margin: 0.0px 0.0px 0.0px 187.8px; text-indent: -187.8px; font: 12.0px Menlo; color: #800080}
+    p.p17 {margin: 0.0px 0.0px 0.0px 202.2px; text-indent: -202.3px; font: 12.0px Menlo; color: #800080}
+    p.p18 {margin: 0.0px 0.0px 0.0px 173.3px; text-indent: -173.4px; font: 12.0px Menlo; color: #800080; min-height: 14.0px}
+    p.p19 {margin: 0.0px 0.0px 0.0px 216.7px; text-indent: -216.8px; font: 12.0px Menlo; color: #800080}
+    p.p20 {margin: 0.0px 0.0px 0.0px 231.2px; text-indent: -231.2px; font: 12.0px Menlo; color: #800080}
+    p.p21 {margin: 0.0px 0.0px 0.0px 101.1px; text-indent: -101.2px; font: 12.0px Menlo; color: #800080; min-height: 14.0px}
+    span.s1 {font-variant-ligatures: no-common-ligatures}
+    span.s2 {font: 12.0px 'Apple SD Gothic Neo'; font-variant-ligatures: no-common-ligatures}
+  </style>
+</head>
+<body>
+<p class="p1"><span class="s1">import React, { useState, useEffect, useMemo } from 'react';</span></p>
+<p class="p1"><span class="s1">import { initializeApp } from 'firebase/app';</span></p>
+<p class="p1"><span class="s1">import { getAuth, signInWithCustomToken, signInAnonymously, onAuthStateChanged } from 'firebase/auth';</span></p>
+<p class="p1"><span class="s1">import { getFirestore, doc, setDoc, updateDoc, getDoc, collection, onSnapshot, query } from 'firebase/firestore';</span></p>
+<p class="p1"><span class="s1">import { Users, Layout, Save, Edit3, Star, Award, Trophy, Loader2 } from 'lucide-react';</span></p>
+<p class="p2"><span class="s1"></span><br></p>
+<p class="p1"><span class="s1">// Firebase </span><span class="s2">설정</span></p>
+<p class="p1"><span class="s1">const firebaseConfig = JSON.parse(__firebase_config);</span></p>
+<p class="p1"><span class="s1">const app = initializeApp(firebaseConfig);</span></p>
+<p class="p1"><span class="s1">const auth = getAuth(app);</span></p>
+<p class="p1"><span class="s1">const db = getFirestore(app);</span></p>
+<p class="p1"><span class="s1">const appId = typeof __app_id !== 'undefined' ? __app_id : 'pixel-mission-app';</span></p>
+<p class="p2"><span class="s1"></span><br></p>
+<p class="p1"><span class="s1">const App = () =&gt; {</span></p>
+<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>const [user, setUser] = useState(null);</span></p>
+<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>const [students, setStudents] = useState([]);</span></p>
+<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>const [missionNames, setMissionNames] = useState(["</span><span class="s2">미션</span><span class="s1"> 1", "</span><span class="s2">미션</span><span class="s1"> 2", "</span><span class="s2">미션</span><span class="s1"> 3"]);</span></p>
+<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>const [layoutMode, setLayoutMode] = useState('grid5x5');</span></p>
+<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>const [isEditMode, setIsEditMode] = useState(false);</span></p>
+<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>const [draggedId, setDraggedId] = useState(null);</span></p>
+<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>const [loading, setLoading] = useState(true);</span></p>
+<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>const [initialLoadDone, setInitialLoadDone] = useState(false);</span></p>
+<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>const [lastCompletedId, setLastCompletedId] = useState(null);</span></p>
+<p class="p2"><span class="s1"></span><br></p>
+<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>const missionSettingsDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'config', 'missionNames');</span></p>
+<p class="p2"><span class="s1"></span><br></p>
+<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>useEffect(() =&gt; {</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>const initAuth = async () =&gt; {</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>try {</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>if (typeof __initial_auth_token !== 'undefined' &amp;&amp; __initial_auth_token) {</span></p>
+<p class="p7"><span class="s1"><span class="Apple-converted-space">          </span>await signInWithCustomToken(auth, __initial_auth_token);</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>} else {</span></p>
+<p class="p7"><span class="s1"><span class="Apple-converted-space">          </span>await signInAnonymously(auth);</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>}</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>} catch (err) {</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>console.error("Auth error", err);</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>}</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>};</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>initAuth();</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>const unsubscribe = onAuthStateChanged(auth, setUser);</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>return () =&gt; unsubscribe();</span></p>
+<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>}, []);</span></p>
+<p class="p2"><span class="s1"></span><br></p>
+<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>useEffect(() =&gt; {</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>if (!user) return;</span></p>
+<p class="p2"><span class="s1"></span><br></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>const fetchMissionNames = async () =&gt; {</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>try {</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>const docSnap = await getDoc(missionSettingsDocRef);</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>if (docSnap.exists()) {</span></p>
+<p class="p7"><span class="s1"><span class="Apple-converted-space">          </span>setMissionNames(docSnap.data().names);</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>} else {</span></p>
+<p class="p7"><span class="s1"><span class="Apple-converted-space">          </span>await setDoc(missionSettingsDocRef, { names: ["</span><span class="s2">미션</span><span class="s1"> 1", "</span><span class="s2">미션</span><span class="s1"> 2", "</span><span class="s2">미션</span><span class="s1"> 3"] });</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>}</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>} catch (err) {</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>console.error("Mission names load error:", err);</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>}</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>};</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>fetchMissionNames();</span></p>
+<p class="p2"><span class="s1"></span><br></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>const studentsRef = collection(db, 'artifacts', appId, 'public', 'data', 'students');</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>const q = query(studentsRef);</span></p>
+<p class="p8"><span class="s1"><span class="Apple-converted-space">    </span></span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>const unsubscribe = onSnapshot(q, (snapshot) =&gt; {</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>const data = snapshot.docs.map(doc =&gt; ({ id: doc.id, ...doc.data() }));</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>if (data.length === 0) {</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>initializeDefaultData();</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>} else {</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>setStudents(data.sort((a, b) =&gt; Number(a.studentId) - Number(b.studentId)));</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>setLoading(false);</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>if (!initialLoadDone) {</span></p>
+<p class="p7"><span class="s1"><span class="Apple-converted-space">          </span>setTimeout(() =&gt; setInitialLoadDone(true), 200);</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>}</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>}</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>}, (error) =&gt; {</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>console.error("Firestore snapshot error:", error);</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>});</span></p>
+<p class="p2"><span class="s1"></span><br></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>return () =&gt; unsubscribe();</span></p>
+<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>}, [user]);</span></p>
+<p class="p2"><span class="s1"></span><br></p>
+<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>const initializeDefaultData = async () =&gt; {</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>const initialData = Array.from({ length: 25 }, (_, i) =&gt; ({</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>studentId: i + 1,</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>name: `</span><span class="s2">학생</span><span class="s1"> ${i + 1}`,</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>missions: [false, false, false],</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>x: i % 5,</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>y: Math.floor(i / 5),</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>}));</span></p>
+<p class="p2"><span class="s1"></span><br></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>for (const s of initialData) {</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'students', `student_${s.studentId}`), s);</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>}</span></p>
+<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>};</span></p>
+<p class="p2"><span class="s1"></span><br></p>
+<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>const missionStats = useMemo(() =&gt; {</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>if (students.length === 0) return [0, 0, 0].map(() =&gt; ({ completed: 0, percentage: 0 }));</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>return [0, 1, 2].map(idx =&gt; {</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>const completed = students.filter(s =&gt; s.missions &amp;&amp; s.missions[idx]).length;</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>const percentage = Math.round((completed / students.length) * 100);</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>return { completed, percentage };</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>});</span></p>
+<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>}, [students]);</span></p>
+<p class="p2"><span class="s1"></span><br></p>
+<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>const updateMissionName = async (index, newName) =&gt; {</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>const newNames = [...missionNames];</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>newNames[index] = newName;</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>setMissionNames(newNames);</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>try {</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>await setDoc(missionSettingsDocRef, { names: newNames });</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>} catch (err) {</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>console.error("Mission name save error:", err);</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>}</span></p>
+<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>};</span></p>
+<p class="p2"><span class="s1"></span><br></p>
+<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>const toggleMission = async (id, index) =&gt; {</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>if (isEditMode || !user) return;</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>const student = students.find(s =&gt; s.id === id);</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>const newMissions = [...student.missions];</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>newMissions[index] = !newMissions[index];</span></p>
+<p class="p2"><span class="s1"></span><br></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>if (newMissions.every(m =&gt; m)) {</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>setLastCompletedId(id);</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>setTimeout(() =&gt; setLastCompletedId(null), 2500);</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>}</span></p>
+<p class="p2"><span class="s1"></span><br></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>try {</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'students', id), {</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>missions: newMissions</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>});</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>} catch (err) {</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>console.error("Mission update error:", err);</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>}</span></p>
+<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>};</span></p>
+<p class="p2"><span class="s1"></span><br></p>
+<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>const updateName = async (id, newName) =&gt; {</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>if (!user) return;</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>try {</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'students', id), {</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>name: newName</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>});</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>} catch (err) {</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>console.error("Name update error:", err);</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>}</span></p>
+<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>};</span></p>
+<p class="p2"><span class="s1"></span><br></p>
+<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>const applyLayout = async (mode) =&gt; {</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>if (!user) return;</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>setLayoutMode(mode);</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>const updates = students.map((s, i) =&gt; {</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>let newX, newY;</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>if (mode === 'grid5x5') {</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>newX = i % 5;</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>newY = Math.floor(i / 5);</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>} else {</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>const row = Math.floor(i / 6);</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>const colInRow = i % 6;</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>const pairGroup = Math.floor(colInRow / 2);</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>const pairOffset = colInRow % 2;</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>newY = row;</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>newX = (pairGroup * 3) + pairOffset;</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>if (i === 24) { newX = 3; newY = 4; }</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>}</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>return updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'students', s.id), { x: newX, y: newY });</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>});</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>await Promise.all(updates);</span></p>
+<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>};</span></p>
+<p class="p2"><span class="s1"></span><br></p>
+<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>const onDragStart = (id) =&gt; isEditMode &amp;&amp; setDraggedId(id);</span></p>
+<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>const onDragOver = (e) =&gt; e.preventDefault();</span></p>
+<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>const onDrop = async (targetId) =&gt; {</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>if (!isEditMode || !draggedId || draggedId === targetId || !user) return;</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>const dragged = students.find(s =&gt; s.id === draggedId);</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>const target = students.find(s =&gt; s.id === targetId);</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>await Promise.all([</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'students', dragged.id), { x: target.x, y: target.y }),</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'students', target.id), { x: dragged.x, y: dragged.y })</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>]);</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>setDraggedId(null);</span></p>
+<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>};</span></p>
+<p class="p2"><span class="s1"></span><br></p>
+<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>const pixelBorder = "border-[3px] border-black shadow-[3px_3px_0px_0px_rgba(0,0,0,1)]";</span></p>
+<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>const missionColors = ['bg-red-500', 'bg-yellow-400', 'bg-green-500'];</span></p>
+<p class="p2"><span class="s1"></span><br></p>
+<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>if (loading) {</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>return (</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>&lt;div className="min-h-screen bg-[#2c3e50] flex items-center justify-center text-white font-mono"&gt;</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>&lt;Loader2 className="animate-spin mr-2" /&gt; </span><span class="s2">픽셀</span><span class="s1"> </span><span class="s2">교실</span><span class="s1"> </span><span class="s2">데이터를</span><span class="s1"> </span><span class="s2">불러오는</span><span class="s1"> </span><span class="s2">중</span><span class="s1">...</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>&lt;/div&gt;</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>);</span></p>
+<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>}</span></p>
+<p class="p2"><span class="s1"></span><br></p>
+<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>return (</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>&lt;div className="min-h-screen bg-[#2c3e50] text-white font-mono select-none flex flex-col lg:flex-row"&gt;</span></p>
+<p class="p9"><span class="s1"><span class="Apple-converted-space">      </span></span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>{/* </span><span class="s2">좌측</span><span class="s1">: </span><span class="s2">배치도</span><span class="s1"> (70%) */}</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>&lt;div className="w-full lg:w-[70%] p-4 lg:p-6 bg-[#2c3e50] lg:h-screen lg:overflow-y-auto"&gt;</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>&lt;div className={`relative bg-[#ecf0f1] p-8 min-h-[600px] lg:min-h-full ${pixelBorder} overflow-x-auto shadow-inner`}&gt;</span></p>
+<p class="p7"><span class="s1"><span class="Apple-converted-space">          </span>{/* </span><span class="s2">교실</span><span class="s1"> </span><span class="s2">칠판</span><span class="s1"> */}</span></p>
+<p class="p7"><span class="s1"><span class="Apple-converted-space">          </span>&lt;div className="absolute top-0 left-1/2 -translate-x-1/2 w-48 h-5 bg-[#34495e] border-x-[3px] border-b-[3px] border-black flex items-center justify-center shadow-md"&gt;</span></p>
+<p class="p10"><span class="s1"><span class="Apple-converted-space">            </span>&lt;span className="text-[9px] text-white font-bold uppercase tracking-widest"&gt;FRONT / BLACKBOARD&lt;/span&gt;</span></p>
+<p class="p7"><span class="s1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</span></p>
+<p class="p2"><span class="s1"></span><br></p>
+<p class="p7"><span class="s1"><span class="Apple-converted-space">          </span>{/* </span><span class="s2">학생</span><span class="s1"> </span><span class="s2">그리드</span><span class="s1"> */}</span></p>
+<p class="p7"><span class="s1"><span class="Apple-converted-space">          </span>&lt;div className="grid grid-cols-8 gap-y-10 gap-x-3 min-w-[850px] h-full content-start pt-6"&gt;</span></p>
+<p class="p10"><span class="s1"><span class="Apple-converted-space">            </span>{students.map((student) =&gt; {</span></p>
+<p class="p11"><span class="s1"><span class="Apple-converted-space">              </span>const isAllCompleted = student.missions &amp;&amp; student.missions.every(m =&gt; m);</span></p>
+<p class="p11"><span class="s1"><span class="Apple-converted-space">              </span>const isCelebrating = lastCompletedId === student.id;</span></p>
+<p class="p2"><span class="s1"></span><br></p>
+<p class="p11"><span class="s1"><span class="Apple-converted-space">              </span>return (</span></p>
+<p class="p12"><span class="s1"><span class="Apple-converted-space">                </span>&lt;div</span></p>
+<p class="p13"><span class="s1"><span class="Apple-converted-space">                  </span>key={student.id}</span></p>
+<p class="p13"><span class="s1"><span class="Apple-converted-space">                  </span>draggable={isEditMode}</span></p>
+<p class="p13"><span class="s1"><span class="Apple-converted-space">                  </span>onDragStart={() =&gt; onDragStart(student.id)}</span></p>
+<p class="p13"><span class="s1"><span class="Apple-converted-space">                  </span>onDragOver={onDragOver}</span></p>
+<p class="p13"><span class="s1"><span class="Apple-converted-space">                  </span>onDrop={() =&gt; onDrop(student.id)}</span></p>
+<p class="p13"><span class="s1"><span class="Apple-converted-space">                  </span>style={{</span></p>
+<p class="p14"><span class="s1"><span class="Apple-converted-space">                    </span>gridColumnStart: student.x + 1,</span></p>
+<p class="p14"><span class="s1"><span class="Apple-converted-space">                    </span>gridRowStart: student.y + 1,</span></p>
+<p class="p14"><span class="s1"><span class="Apple-converted-space">                    </span>transition: initialLoadDone ? 'all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275)' : 'none'</span></p>
+<p class="p13"><span class="s1"><span class="Apple-converted-space">                  </span>}}</span></p>
+<p class="p13"><span class="s1"><span class="Apple-converted-space">                  </span>className={`</span></p>
+<p class="p14"><span class="s1"><span class="Apple-converted-space">                    </span>relative flex flex-col p-2</span></p>
+<p class="p14"><span class="s1"><span class="Apple-converted-space">                    </span>${isAllCompleted ? 'bg-[#f1c40f]' : 'bg-[#bdc3c7]'}<span class="Apple-converted-space"> </span></span></p>
+<p class="p14"><span class="s1"><span class="Apple-converted-space">                    </span>${isCelebrating ? 'animate-bounce-thrice' : ''}</span></p>
+<p class="p14"><span class="s1"><span class="Apple-converted-space">                    </span>${pixelBorder}<span class="Apple-converted-space"> </span></span></p>
+<p class="p14"><span class="s1"><span class="Apple-converted-space">                    </span>${isEditMode ? 'cursor-move border-dashed border-blue-500 opacity-90 scale-105' : 'cursor-default'}</span></p>
+<p class="p14"><span class="s1"><span class="Apple-converted-space">                    </span>w-full min-w-[110px] h-[92px] self-start z-0 hover:z-10</span></p>
+<p class="p13"><span class="s1"><span class="Apple-converted-space">                  </span>`}</span></p>
+<p class="p12"><span class="s1"><span class="Apple-converted-space">                </span>&gt;</span></p>
+<p class="p13"><span class="s1"><span class="Apple-converted-space">                  </span>&lt;div className={`absolute -top-[3px] left-0 w-full h-2 ${isAllCompleted ? 'bg-[#f39c12]' : 'bg-[#95a5a6]'} border-x-[3px] border-t-[3px] border-black`}&gt;&lt;/div&gt;</span></p>
+<p class="p15"><span class="s1"><span class="Apple-converted-space">                  </span></span></p>
+<p class="p13"><span class="s1"><span class="Apple-converted-space">                  </span>{isAllCompleted &amp;&amp; (</span></p>
+<p class="p14"><span class="s1"><span class="Apple-converted-space">                    </span>&lt;div className="absolute -top-6 left-1/2 -translate-x-1/2 text-[#e67e22] drop-shadow-sm"&gt;</span></p>
+<p class="p16"><span class="s1"><span class="Apple-converted-space">                      </span>&lt;Award size={18} fill="currentColor" /&gt;</span></p>
+<p class="p14"><span class="s1"><span class="Apple-converted-space">                    </span>&lt;/div&gt;</span></p>
+<p class="p13"><span class="s1"><span class="Apple-converted-space">                  </span>)}</span></p>
+<p class="p2"><span class="s1"></span><br></p>
+<p class="p13"><span class="s1"><span class="Apple-converted-space">                  </span>&lt;div className="mt-1 flex-grow flex flex-col items-center justify-between"&gt;</span></p>
+<p class="p14"><span class="s1"><span class="Apple-converted-space">                    </span>{isEditMode ? (</span></p>
+<p class="p16"><span class="s1"><span class="Apple-converted-space">                      </span>&lt;input</span></p>
+<p class="p17"><span class="s1"><span class="Apple-converted-space">                        </span>className="w-full text-[10px] bg-black text-white px-1 text-center border-none focus:outline-none rounded-sm"</span></p>
+<p class="p17"><span class="s1"><span class="Apple-converted-space">                        </span>value={student.name}</span></p>
+<p class="p17"><span class="s1"><span class="Apple-converted-space">                        </span>onChange={(e) =&gt; updateName(student.id, e.target.value)}</span></p>
+<p class="p17"><span class="s1"><span class="Apple-converted-space">                        </span>onClick={(e) =&gt; e.stopPropagation()}</span></p>
+<p class="p16"><span class="s1"><span class="Apple-converted-space">                      </span>/&gt;</span></p>
+<p class="p14"><span class="s1"><span class="Apple-converted-space">                    </span>) : (</span></p>
+<p class="p16"><span class="s1"><span class="Apple-converted-space">                      </span>&lt;div className="text-[12px] font-bold text-black bg-white/40 px-1 w-full text-center truncate rounded-sm mb-1"&gt;</span></p>
+<p class="p17"><span class="s1"><span class="Apple-converted-space">                        </span>{student.name}</span></p>
+<p class="p16"><span class="s1"><span class="Apple-converted-space">                      </span>&lt;/div&gt;</span></p>
+<p class="p14"><span class="s1"><span class="Apple-converted-space">                    </span>)}</span></p>
+<p class="p18"><span class="s1"><span class="Apple-converted-space">                    </span></span></p>
+<p class="p14"><span class="s1"><span class="Apple-converted-space">                    </span>{/* </span><span class="s2">미션</span><span class="s1"> </span><span class="s2">체크</span><span class="s1"> </span><span class="s2">버튼</span><span class="s1"> - </span><span class="s2">크기</span><span class="s1"> </span><span class="s2">확대</span><span class="s1">: w-8 h-8 */}</span></p>
+<p class="p14"><span class="s1"><span class="Apple-converted-space">                    </span>&lt;div className="flex gap-2 w-full justify-center mt-1"&gt;</span></p>
+<p class="p16"><span class="s1"><span class="Apple-converted-space">                      </span>{student.missions &amp;&amp; student.missions.map((done, idx) =&gt; (</span></p>
+<p class="p17"><span class="s1"><span class="Apple-converted-space">                        </span>&lt;button</span></p>
+<p class="p19"><span class="s1"><span class="Apple-converted-space">                          </span>key={idx}</span></p>
+<p class="p19"><span class="s1"><span class="Apple-converted-space">                          </span>title={missionNames[idx]}</span></p>
+<p class="p19"><span class="s1"><span class="Apple-converted-space">                          </span>onClick={() =&gt; toggleMission(student.id, idx)}</span></p>
+<p class="p19"><span class="s1"><span class="Apple-converted-space">                          </span>disabled={isEditMode}</span></p>
+<p class="p19"><span class="s1"><span class="Apple-converted-space">                          </span>className={`</span></p>
+<p class="p20"><span class="s1"><span class="Apple-converted-space">                            </span>w-8 h-8 flex items-center justify-center text-[14px] border-[2px] border-black</span></p>
+<p class="p20"><span class="s1"><span class="Apple-converted-space">                            </span>transition-all duration-150 font-black</span></p>
+<p class="p20"><span class="s1"><span class="Apple-converted-space">                            </span>${done ? missionColors[idx] : 'bg-[#7f8c8d]'}</span></p>
+<p class="p20"><span class="s1"><span class="Apple-converted-space">                            </span>${!isEditMode &amp;&amp; 'active:scale-90 hover:brightness-110 shadow-sm'}</span></p>
+<p class="p19"><span class="s1"><span class="Apple-converted-space">                          </span>`}</span></p>
+<p class="p17"><span class="s1"><span class="Apple-converted-space">                        </span>&gt;</span></p>
+<p class="p19"><span class="s1"><span class="Apple-converted-space">                          </span>{done ? '✓' : ''}</span></p>
+<p class="p17"><span class="s1"><span class="Apple-converted-space">                        </span>&lt;/button&gt;</span></p>
+<p class="p16"><span class="s1"><span class="Apple-converted-space">                      </span>))}</span></p>
+<p class="p14"><span class="s1"><span class="Apple-converted-space">                    </span>&lt;/div&gt;</span></p>
+<p class="p13"><span class="s1"><span class="Apple-converted-space">                  </span>&lt;/div&gt;</span></p>
+<p class="p2"><span class="s1"></span><br></p>
+<p class="p13"><span class="s1"><span class="Apple-converted-space">                  </span>{isEditMode &amp;&amp; (</span></p>
+<p class="p14"><span class="s1"><span class="Apple-converted-space">                    </span>&lt;div className="absolute -top-2 -right-2 bg-blue-500 p-1 border-2 border-black animate-pulse"&gt;</span></p>
+<p class="p16"><span class="s1"><span class="Apple-converted-space">                      </span>&lt;Star size={10} className="text-white fill-white" /&gt;</span></p>
+<p class="p14"><span class="s1"><span class="Apple-converted-space">                    </span>&lt;/div&gt;</span></p>
+<p class="p13"><span class="s1"><span class="Apple-converted-space">                  </span>)}</span></p>
+<p class="p12"><span class="s1"><span class="Apple-converted-space">                </span>&lt;/div&gt;</span></p>
+<p class="p11"><span class="s1"><span class="Apple-converted-space">              </span>);</span></p>
+<p class="p10"><span class="s1"><span class="Apple-converted-space">            </span>})}</span></p>
+<p class="p7"><span class="s1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>&lt;/div&gt;</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>&lt;/div&gt;</span></p>
+<p class="p2"><span class="s1"></span><br></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>{/* </span><span class="s2">우측</span><span class="s1">: </span><span class="s2">설정</span><span class="s1"> </span><span class="s2">및</span><span class="s1"> </span><span class="s2">미션</span><span class="s1"> </span><span class="s2">도달율</span><span class="s1"> (30%) */}</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>&lt;div className="w-full lg:w-[30%] lg:min-w-[320px] p-4 lg:p-6 bg-[#34495e] lg:h-screen lg:overflow-y-auto border-t lg:border-t-0 lg:border-l-4 border-black z-10"&gt;</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>&lt;div className={`mb-6 bg-[#2c3e50] p-5 ${pixelBorder}`}&gt;</span></p>
+<p class="p7"><span class="s1"><span class="Apple-converted-space">          </span>&lt;div className="flex flex-col gap-6"&gt;</span></p>
+<p class="p10"><span class="s1"><span class="Apple-converted-space">            </span>&lt;div&gt;</span></p>
+<p class="p11"><span class="s1"><span class="Apple-converted-space">              </span>&lt;h1 className="text-xl font-bold text-[#f1c40f] tracking-tight flex items-center gap-2" style={{ textShadow: '2px 2px 0px #000' }}&gt;</span></p>
+<p class="p12"><span class="s1"><span class="Apple-converted-space">                </span>&lt;Trophy className="text-[#f1c40f]" size={22} /&gt; </span><span class="s2">미션</span><span class="s1"> </span><span class="s2">대시보드</span></p>
+<p class="p11"><span class="s1"><span class="Apple-converted-space">              </span>&lt;/h1&gt;</span></p>
+<p class="p11"><span class="s1"><span class="Apple-converted-space">              </span>&lt;p className="text-[10px] text-gray-400 mt-1 uppercase tracking-[0.2em]"&gt;Real-time Status&lt;/p&gt;</span></p>
+<p class="p10"><span class="s1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</span></p>
+<p class="p2"><span class="s1"></span><br></p>
+<p class="p10"><span class="s1"><span class="Apple-converted-space">            </span>&lt;div className="flex flex-col gap-5"&gt;</span></p>
+<p class="p11"><span class="s1"><span class="Apple-converted-space">              </span>{missionStats.map((stat, i) =&gt; (</span></p>
+<p class="p12"><span class="s1"><span class="Apple-converted-space">                </span>&lt;div key={i} className={`bg-black/30 p-3 ${pixelBorder} w-full`}&gt;</span></p>
+<p class="p13"><span class="s1"><span class="Apple-converted-space">                  </span>&lt;div className="flex justify-between items-center text-[11px] mb-2.5 px-1"&gt;</span></p>
+<p class="p14"><span class="s1"><span class="Apple-converted-space">                    </span>{isEditMode ? (</span></p>
+<p class="p16"><span class="s1"><span class="Apple-converted-space">                      </span>&lt;div className="flex flex-col gap-1"&gt;</span></p>
+<p class="p17"><span class="s1"><span class="Apple-converted-space">                        </span>&lt;span className="text-[9px] text-gray-500 uppercase"&gt;</span><span class="s2">미션</span><span class="s1"> {i+1} </span><span class="s2">이름</span><span class="s1"> </span><span class="s2">수정</span><span class="s1">&lt;/span&gt;</span></p>
+<p class="p17"><span class="s1"><span class="Apple-converted-space">                        </span>&lt;input</span></p>
+<p class="p19"><span class="s1"><span class="Apple-converted-space">                          </span>type="text"</span></p>
+<p class="p19"><span class="s1"><span class="Apple-converted-space">                          </span>value={missionNames[i]}</span></p>
+<p class="p19"><span class="s1"><span class="Apple-converted-space">                          </span>onChange={(e) =&gt; updateMissionName(i, e.target.value)}</span></p>
+<p class="p19"><span class="s1"><span class="Apple-converted-space">                          </span>className="text-[11px] bg-white/10 text-white w-32 px-1 py-0.5 focus:outline-none border-b border-[#f1c40f]"</span></p>
+<p class="p19"><span class="s1"><span class="Apple-converted-space">                          </span>maxLength={12}</span></p>
+<p class="p17"><span class="s1"><span class="Apple-converted-space">                        </span>/&gt;</span></p>
+<p class="p16"><span class="s1"><span class="Apple-converted-space">                      </span>&lt;/div&gt;</span></p>
+<p class="p14"><span class="s1"><span class="Apple-converted-space">                    </span>) : (</span></p>
+<p class="p16"><span class="s1"><span class="Apple-converted-space">                      </span>&lt;span className="font-bold truncate max-w-[140px] text-[12px]" title={missionNames[i]}&gt;</span></p>
+<p class="p17"><span class="s1"><span class="Apple-converted-space">                        </span>{missionNames[i]}</span></p>
+<p class="p16"><span class="s1"><span class="Apple-converted-space">                      </span>&lt;/span&gt;</span></p>
+<p class="p14"><span class="s1"><span class="Apple-converted-space">                    </span>)}</span></p>
+<p class="p14"><span class="s1"><span class="Apple-converted-space">                    </span>&lt;span className="font-bold text-[#00ff00] text-[13px]"&gt;{stat.percentage}%&lt;/span&gt;</span></p>
+<p class="p13"><span class="s1"><span class="Apple-converted-space">                  </span>&lt;/div&gt;</span></p>
+<p class="p13"><span class="s1"><span class="Apple-converted-space">                  </span>&lt;div className="w-full h-4 bg-gray-800 p-[2px]"&gt;</span></p>
+<p class="p14"><span class="s1"><span class="Apple-converted-space">                    </span>&lt;div className={`h-full ${missionColors[i]} transition-all duration-700 shadow-[inset_0px_1px_0px_rgba(255,255,255,0.3)]`} style={{ width: `${stat.percentage}%` }}&gt;&lt;/div&gt;</span></p>
+<p class="p13"><span class="s1"><span class="Apple-converted-space">                  </span>&lt;/div&gt;</span></p>
+<p class="p12"><span class="s1"><span class="Apple-converted-space">                </span>&lt;/div&gt;</span></p>
+<p class="p11"><span class="s1"><span class="Apple-converted-space">              </span>))}</span></p>
+<p class="p10"><span class="s1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</span></p>
+<p class="p7"><span class="s1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>&lt;/div&gt;</span></p>
+<p class="p2"><span class="s1"></span><br></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>&lt;div className="flex flex-col gap-4"&gt;</span></p>
+<p class="p7"><span class="s1"><span class="Apple-converted-space">          </span>&lt;div className="grid grid-cols-2 gap-3"&gt;</span></p>
+<p class="p10"><span class="s1"><span class="Apple-converted-space">            </span>&lt;button onClick={() =&gt; applyLayout('grid5x5')} className={`flex flex-col items-center justify-center gap-1 px-3 py-3 text-xs bg-[#8e44ad] ${pixelBorder} active:translate-y-1 transition-all ${layoutMode === 'grid5x5' ? 'ring-2 ring-white shadow-none translate-y-1' : ''}`}&gt;</span></p>
+<p class="p11"><span class="s1"><span class="Apple-converted-space">              </span>&lt;Layout size={18} /&gt; &lt;span&gt;5x5 </span><span class="s2">배치</span><span class="s1">&lt;/span&gt;</span></p>
+<p class="p10"><span class="s1"><span class="Apple-converted-space">            </span>&lt;/button&gt;</span></p>
+<p class="p10"><span class="s1"><span class="Apple-converted-space">            </span>&lt;button onClick={() =&gt; applyLayout('pairs')} className={`flex flex-col items-center justify-center gap-1 px-3 py-3 text-xs bg-[#8e44ad] ${pixelBorder} active:translate-y-1 transition-all ${layoutMode === 'pairs' ? 'ring-2 ring-white shadow-none translate-y-1' : ''}`}&gt;</span></p>
+<p class="p11"><span class="s1"><span class="Apple-converted-space">              </span>&lt;Users size={18} /&gt; &lt;span&gt;</span><span class="s2">짝꿍</span><span class="s1"> </span><span class="s2">배치</span><span class="s1">&lt;/span&gt;</span></p>
+<p class="p10"><span class="s1"><span class="Apple-converted-space">            </span>&lt;/button&gt;</span></p>
+<p class="p7"><span class="s1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</span></p>
+<p class="p21"><span class="s1"><span class="Apple-converted-space">          </span></span></p>
+<p class="p7"><span class="s1"><span class="Apple-converted-space">          </span>&lt;button onClick={() =&gt; setIsEditMode(!isEditMode)} className={`flex items-center justify-center gap-2 px-3 py-3.5 text-sm ${isEditMode ? 'bg-[#27ae60]' : 'bg-[#c0392b]'} ${pixelBorder} active:translate-y-1 transition-all w-full font-bold`}&gt;</span></p>
+<p class="p10"><span class="s1"><span class="Apple-converted-space">            </span>{isEditMode ? &lt;&gt;&lt;Save size={18} /&gt; </span><span class="s2">설정</span><span class="s1"> </span><span class="s2">저장</span><span class="s1"> </span><span class="s2">및</span><span class="s1"> </span><span class="s2">완료</span><span class="s1">&lt;/&gt; : &lt;&gt;&lt;Edit3 size={18} /&gt; </span><span class="s2">자리</span><span class="s1"> </span><span class="s2">및</span><span class="s1"> </span><span class="s2">이름</span><span class="s1"> </span><span class="s2">편집</span><span class="s1">&lt;/&gt;}</span></p>
+<p class="p7"><span class="s1"><span class="Apple-converted-space">          </span>&lt;/button&gt;</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>&lt;/div&gt;</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>&lt;/div&gt;</span></p>
+<p class="p2"><span class="s1"></span><br></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>&lt;style dangerouslySetInnerHTML={{ __html: `</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>@keyframes bounce-thrice {</span></p>
+<p class="p7"><span class="s1"><span class="Apple-converted-space">          </span>0%, 100% { transform: translateY(0); }</span></p>
+<p class="p7"><span class="s1"><span class="Apple-converted-space">          </span>50% { transform: translateY(-15px); }</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>}</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>.animate-bounce-thrice {</span></p>
+<p class="p7"><span class="s1"><span class="Apple-converted-space">          </span>animation: bounce-thrice 0.5s ease-in-out;</span></p>
+<p class="p7"><span class="s1"><span class="Apple-converted-space">          </span>animation-iteration-count: 3;</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>}</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>::-webkit-scrollbar { width: 10px; height: 10px; }</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>::-webkit-scrollbar-track { background: #2c3e50; }</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>::-webkit-scrollbar-thumb { background: #34495e; border: 3px solid #000; }</span></p>
+<p class="p6"><span class="s1"><span class="Apple-converted-space">        </span>::-webkit-scrollbar-thumb:hover { background: #465c71; }</span></p>
+<p class="p5"><span class="s1"><span class="Apple-converted-space">      </span>`}} /&gt;</span></p>
+<p class="p4"><span class="s1"><span class="Apple-converted-space">    </span>&lt;/div&gt;</span></p>
+<p class="p3"><span class="s1"><span class="Apple-converted-space">  </span>);</span></p>
+<p class="p1"><span class="s1">};</span></p>
+<p class="p2"><span class="s1"></span><br></p>
+<p class="p1"><span class="s1">export default App;</span></p>
+</body>
+</html>
