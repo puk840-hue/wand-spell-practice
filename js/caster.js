@@ -27,7 +27,7 @@ export class Caster {
     if (this.state === 'idle') {
       const g = this.gate, inside = !g || Math.hypot(p.x - g.x, p.y - g.y) < g.r;
       if (!inside) { this.hold = 0; this.buf = []; return; }
-      const a = this.buf[0], c = q; let t = 0;
+      const c = q; let t = 0;
       for (let i = this.buf.length - 1; i >= 0 && Math.hypot(this.buf[i].x - c.x, this.buf[i].y - c.y) < R; i--) t = now - this.buf[i].t;
       this.hold = Math.min(1, t / HOLD);
       if (this.hold >= 1) { this.state = 'armed'; this.at = q; this.cb.armed?.(); }

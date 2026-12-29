@@ -19,7 +19,7 @@
 
 - 주문 목소리: [Qwen3-TTS](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign)(Apache-2.0)로 만든 **AI 목소리**입니다. 실제 인물이나 영화 배우의 목소리를 흉내 내지 않았습니다.
 - 배경음악: 이 앱을 위해 새로 지은 곡입니다. MuseScore General 사운드폰트(MIT)로 연주했습니다.
-- 효과음과 장소의 소리: 직접 합성한 소리에 [FSD50K](https://zenodo.org/records/4060432)에 실린 Freesound 녹음 가운데 CC0인 것 62개를 섞었습니다.
+- 효과음과 장소의 소리: 직접 합성한 소리에 [FSD50K](https://zenodo.org/records/4060432)에 실린 Freesound 녹음 가운데 CC0인 것 66개를 섞었습니다.
 
 | Freesound | 제목 | 만든 사람 |
 | --- | --- | --- |
@@ -49,6 +49,7 @@
 | [327771](https://freesound.org/s/327771/) | Wind_Heulen_Wind howling_2.mp3 | Jeffreys2 |
 | [328879](https://freesound.org/s/328879/) | water hose.wav | einaveinav23 |
 | [332668](https://freesound.org/s/332668/) | big thud2.wav | Reitanna |
+| [340534](https://freesound.org/s/340534/) | Metallic_Chain_Dropping_Onto_Wood.wav | mickyman5000 |
 | [346692](https://freesound.org/s/346692/) | Body fall_04.wav | Adam_N |
 | [348818](https://freesound.org/s/348818/) | Close Waterfall 1 | Yoyodaman234 |
 | [349905](https://freesound.org/s/349905/) | Slow Motion Glass Shatter | benjaminharveydesign |
@@ -58,6 +59,9 @@
 | [377337](https://freesound.org/s/377337/) | Zombie Breathing Groan | xSylviaMoonx |
 | [381375](https://freesound.org/s/381375/) | Laugh Crowd 1.mp3 | FunWithSound |
 | [382654](https://freesound.org/s/382654/) | Paper Fluttering.wav | bbrocer |
+| [386172](https://freesound.org/s/386172/) | Chain pulley 750kg - Pulled up 1 short | ldezem |
+| [386173](https://freesound.org/s/386173/) | Chain pulley 750kg - Pulled down 1 short | ldezem |
+| [386213](https://freesound.org/s/386213/) | Steel - Chain drop | ldezem |
 | [386440](https://freesound.org/s/386440/) | Water splash & drops 2 | giddster |
 | [389804](https://freesound.org/s/389804/) | Shattering Glass.wav | krnash |
 | [390124](https://freesound.org/s/390124/) | Door Creak 01 | XPLOman |

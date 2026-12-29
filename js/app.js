@@ -13,7 +13,7 @@ import { store } from './store.js';
 import { S, inp, ready, voiceOn, mission, acting } from './state.js';
 import { find } from './lore.js';
 import { draw as deal, ROUND, josa, ro } from './bank.js';
-import { draw, drawMute, lit, recErr, sift, unfold } from './ui.js';
+import { draw, drawMute, lit, narrow, recErr, sift, toTop, unfold } from './ui.js';
 
 const $ = q => document.querySelector(q), Q = new URLSearchParams(location.search);
 const cv = $('#stage'), cx = cv.getContext('2d'), cam = $('#cam'), panel = $('#panel'), veil = $('#veil');
@@ -145,8 +145,7 @@ function choose(id) {
 /* ---------- 퀴즈 ---------- */
 const now3 = () => S.z.list[S.z.i];
 function quizStart(wrong) { fx.stop(); $('#toast').hidden = true; auto = pend = null; S.z = { on: 'play', list: deal(S.log.seen, { wrong, mute: A.mix.mute || !A.mix.voice }), i: 0, top: false }; quizShow(); }
-function quizShow() { clock = 0; const q = now3(); draw(); for (const x of S.z.list.slice(S.z.i, S.z.i + 2)) if (x.t === 'hear') A.load(voiceOf(x.s)); if (byId[q.s]) A.load(q.s); if (q.t === 'hear') hear(q.s); toTop(); }
-const narrow = () => innerWidth <= 820 && innerHeight > 500, toTop = () => { if (narrow()) scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' }); };
+function quizShow() { clock = 0; const q = now3(); draw(); for (const x of S.z.list.slice(S.z.i, S.z.i + 2)) if (x.t === 'hear') A.load(voiceOf(x.s)); if (byId[q.s]) A.load(q.s); if (q.t === 'hear') hear(q.s); }
 function hear(id) { if (A.mix.mute) return tell('소리가 꺼져 있습니다. 위쪽 스피커 단추를 눌러 켜세요'); utter(id, { who: 'wizard' }).then(d => { if (!d) tell('목소리를 불러오지 못했습니다'); }); }
 function quizPick(i) {
   const q = now3(); if (S.z.on !== 'play' || q.pick !== null || !q.opts[i]) return; q.pick = i; const ok = i === q.hit; S.log.seen[q.id] = ok ? 1 : 0; store.set('quiz', S.log); A.shut(); clock = 0; draw(); const nx = panel.querySelector('[data-act=znext]'); nx?.focus({ preventScroll: true }); if (narrow()) nx?.scrollIntoView({ block: 'end', behavior: calm ? 'auto' : 'smooth' });
@@ -373,15 +372,15 @@ const ACT = {
   step(k) { S.step = k; clock = 0; go(); if (k === 'quiz') { newQuiz(); draw(); } },
   go(v) { show(v); if (v === 'practice' && S.mode === 'beg') ACT.step('quiz'); },
   mode(k) { if (k === S.mode) return; S.mode = k; store.set('mode', k); if (k === 'beg' || S.step === 'quiz') S.step = 'demo'; S.voiceErr = S.err = ''; S.sure = false; if ((k === 'beg' || k === 'mid') && S.cam) { closeCam(); S.ready = S.calib = false; } go(); },
-  look(k) { S.look = k; store.set('look', k); draw(); }, pick(id) { S.open = ''; S.spell = byId[id]; store.set('spell', id); clock = 0; warm(id); A.sfx('page', { vol: .5 }); draw(); toTop(); },
+  look(k) { S.look = k; store.set('look', k); draw(); }, pick(id) { S.open = ''; S.spell = byId[id]; store.set('spell', id); clock = 0; warm(id); A.sfx('page', { vol: .5 }); draw(); },
   zstart: k => quizStart(k === 'wrong'), zpick: i => quizPick(+i), znext: quizNext, zhear: () => hear(now3().s),
   // 퀴즈 결과에서 주문책으로
   peek(id) { S.find = S.cat = ''; if (byId[id]) { S.spell = byId[id]; S.open = ''; store.set('spell', id); } else S.open = id; show('book'); if (S.open) panel.querySelector(`.lore[data-id="${id}"]`)?.scrollIntoView({ block: 'center' }); },
-  answer, choose, replay, next() { fx.stop(); $('#toast').hidden = true; auto = pend = null; newQuiz(); draw(); }, remic() { S.voiceErr = ''; sync(); draw(); },
+  answer, choose, replay, next() { fx.stop(); $('#toast').hidden = true; auto = pend = null; newQuiz(); draw(); toTop(); }, remic() { S.voiceErr = ''; sync(); draw(); },
   preset(i) { setWand(PRESETS[i]); draw(); }, part(a) { const [k, v] = a.split(':'); setWand({ [k]: v }); draw(); },
   luck() { const o = {}; for (const k of ['wood', 'body', 'grip', 'metal', 'glow']) o[k] = pick(Object.keys(PARTS[k].list)); setWand(o); draw(); },
   trywand() { if (!busy()) perform('lumos', () => cast('lumos', false, false, true)); },
-  spell(id) { S.spell = byId[id]; store.set('spell', id); S.step = 'demo'; clock = 0; warm(id); A.sfx('page', { vol: .5 }); go(); toTop(); },
+  spell(id) { S.spell = byId[id]; store.set('spell', id); S.step = 'demo'; clock = 0; warm(id); A.sfx('page', { vol: .5 }); go(); },
   train() { S.view = 'practice'; ACT.spell(S.spell.id); },
   cam() { if (S.input === 'touch') { S.input = 'sticker'; store.set('input', S.input); } openCam(); },
   camoff() { closeCam(); S.ready = S.calib = false; go(); },

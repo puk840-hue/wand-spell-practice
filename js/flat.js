@@ -9,12 +9,19 @@ function leaves(L, mask) {
 }
 const TIP = [.1, .06];          // 손 그림에서 지팡이 끝이 있는 자리
 
-// 흔들리는 불꽃 혀를 세 겹으로 그린다
+// 흔들리는 불꽃 혀. 바깥은 붉고 안은 노랗다. 더하지 않고 덮어 그려야 하얗게 타지 않는다
+function tongue(c, x, y, w, h, sway, stops) {
+  const g = c.createLinearGradient(0, y + h * .05, 0, y - h); for (const [k, col] of stops) g.addColorStop(k, col); c.fillStyle = g; c.beginPath(); c.moveTo(x, y + h * .05);
+  c.bezierCurveTo(x - w * 1.5, y, x - w * 1.1, y - h * .42, x + sway * .25 - w * .18, y - h * .66); c.quadraticCurveTo(x + sway * .5, y - h * .84, x + sway, y - h); c.quadraticCurveTo(x + sway * .7 + w * .3, y - h * .8, x + sway * .25 + w * .5, y - h * .56); c.bezierCurveTo(x + w * 1.2, y - h * .3, x + w * 1.4, y, x, y + h * .05); c.fill();
+}
 function flame(c, f, t) {
-  const a = f.a ?? 1; if (a < .03) return; glow(c, f.x, f.y - f.h * .25, f.h * .55, '255,90,20', .30 * a);
-  for (const [k, w, h, col, al] of [[0, .36, .92, '255,74,12', .30], [1, .25, .70, '255,140,34', .42], [2, .14, .46, '255,226,140', .50]]) {
-    c.fillStyle = `rgba(${col},${al * a})`; c.beginPath(); const n = 9, y0 = f.y + f.h * .03, W = f.w * w * 1.25; c.moveTo(f.x - W, y0); for (let i = 0; i <= n; i++) { const z = i / n, u = z * 2 - 1, q = f.s * 40 + k * 3, tip = (1 - u * u * .8) * f.h * h * (.62 + .38 * Math.sin(t * (5 + k) + i * 2.4 + q)) * (i % 2 ? 1 : .55), x = f.x + u * W + Math.sin(t * 4 + i + q) * f.w * .035; c.quadraticCurveTo(x - W / n * 1.1, y0 - tip * .45, x, y0 - tip); } c.quadraticCurveTo(f.x + W * 1.05, y0 - f.h * .1, f.x + W, y0); c.quadraticCurveTo(f.x, y0 + f.h * .06, f.x - W, y0); c.fill();
+  const a = f.a ?? 1; if (a < .03) return; const was = c.globalCompositeOperation; glow(c, f.x, f.y - f.h * .3, f.h * .7, '255,92,22', .09 * a); c.globalCompositeOperation = 'source-over';
+  for (let i = 0; i < 4; i++) {
+    const q = f.s * 40 + i * 1.9, u = (i - 1.5) / 1.5, h = f.h * (.96 - .34 * Math.abs(u)) * (.80 + .16 * Math.sin(t * (5.2 + i * .9) + q) + .06 * Math.sin(t * 13 + q * 2)), x = f.x + u * f.w * .30, sw = Math.sin(t * 2.9 + q) * f.w * .11 + Math.sin(t * 7.3 + q) * f.w * .04;
+    tongue(c, x, f.y, f.w * .17, h, sw, [[0, 'rgba(255,128,30,0)'], [.12, `rgba(255,140,36,${.80 * a})`], [.45, `rgba(246,92,16,${.72 * a})`], [.8, `rgba(206,44,6,${.42 * a})`], [1, 'rgba(160,20,0,0)']]);
+    if (i % 3) tongue(c, x, f.y, f.w * .10, h * .66, sw * .6, [[0, 'rgba(255,214,120,0)'], [.14, `rgba(255,232,150,${.88 * a})`], [.5, `rgba(255,190,70,${.72 * a})`], [1, 'rgba(255,130,30,0)']]);
   }
+  c.globalCompositeOperation = was;
 }
 export class Flat {
   constructor(cv) { this.cv = cv; this.c = cv.getContext('2d'); this.rooms = {}; this.sprites = {}; this.now = null; this.zoom = 1; this.focus = [.5, .5]; this.t = 0; this.seen = 0; }
@@ -39,7 +46,7 @@ export class Flat {
     if (m && q.a !== 0) { const f = q.loop ? Math.floor(((q.f % m.n) + m.n) % m.n) : Math.round(clamp(q.f) * (m.n - 1)), cw = K.width / m.grid[0], ch = K.height / m.grid[1], [x0, y0, x1, y1] = m.crop; c.globalAlpha = q.a ?? 1; c.drawImage(K, (f % m.grid[0]) * cw, Math.floor(f / m.grid[0]) * ch, cw, ch, a.x + x0 * w, a.y + (1 - y1) * h, (x1 - x0) * w, (y1 - y0) * h); }
     c.globalAlpha = clamp(1 - (o.ex ?? 1) * this.seen); if (c.globalAlpha > .01) { c.fillStyle = '#080503'; c.fillRect(0, 0, W, H); } c.globalAlpha = 1; c.globalCompositeOperation = 'lighter';
     if ((o.w?.[1] ?? 1) > .3) for (const [u, v, fh] of r.flames) { const p = this.pic(u, v), s = fh * h; glow(c, p.x, p.y - s * .4, s * 2.4, '255,140,50', .35 * fl); glow(c, p.x, p.y - s * .4, s * .7, '255,226,150', .9); }
-    for (const l of o.lights) glow(c, l.x, l.y, U * .5, l.col, Math.min(.5, l.pow * .06)); for (const f of o.blaze || []) flame(c, f, t);
+    for (const l of o.lights) glow(c, l.x, l.y, U * .5, l.col, Math.min(.5, l.pow * .06)); for (const f of o.blaze || []) flame(c, f, this.t);
     c.globalCompositeOperation = 'source-over'; for (const p of o.sprites || []) this.put(p); if (o.show) this.wand(c, o.wand, o.show.x, o.show.y, o.show.len, o.show.rot);
     if (this.hand && o.arm !== false) { const s = U * 1.5, k = s / this.hand.width; c.save(); c.translate(o.tip.x, o.tip.y); if (o.wand.hand === 'left') c.scale(-1, 1); c.drawImage(this.hand, -TIP[0] * s, -TIP[1] * this.hand.height * k, s, this.hand.height * k); c.restore(); }
   }

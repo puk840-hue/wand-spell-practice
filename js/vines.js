@@ -3,7 +3,7 @@ import * as T from '../vendor/three.js';
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), PI = Math.PI, sin = Math.sin, cos = Math.cos;
 const rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(7);
 function tube(c, r, M, N = 9) {
-  const P = [], C = [], A = [], U = [], I = []; let t0 = V(), n = null; const pts = Array.from({ length: M + 1 }, (_, i) => c(i / M));
+  const P = [], C = [], A = [], U = [], I = []; let n = null; const pts = Array.from({ length: M + 1 }, (_, i) => c(i / M));
   for (let i = 0; i <= M; i++) {
     const t = V().subVectors(pts[Math.min(M, i + 1)], pts[Math.max(0, i - 1)]).normalize(); if (!n) n = V(0, 1, .3).cross(t).normalize(); else { n.addScaledVector(t, -n.dot(t)).normalize(); } const b = V().crossVectors(t, n), R = r(i / M);
     for (let j = 0; j <= N; j++) { const a = j / N * 2 * PI, k = R * (1 + .13 * sin(a * 3 + i * .31) + .10 * sin(i * .9 + a)), p = pts[i].clone().addScaledVector(n, cos(a) * k).addScaledVector(b, sin(a) * k); P.push(p.x, p.y, p.z); C.push(pts[i].x, pts[i].y, pts[i].z); A.push(i / M); U.push(i / M * M * .06, j / N * .5); }

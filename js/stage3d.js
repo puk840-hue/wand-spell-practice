@@ -2,7 +2,6 @@
 // 지팡이 불빛과 주문 빛이 방 안의 물건을 실제로 비추고 그림자를 만든다.
 import * as T from '../vendor/three.js';
 import { Arm, texture, LEN } from './arm3d.js';
-import { get } from './wand.js';
 
 const HALF = Math.tan(20 * Math.PI / 180), DEPTH = .72, N = 5, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), rgb = s => s.split(',').map(v => (v / 255) ** 2.2);
@@ -132,7 +131,7 @@ export class Stage {
   // o: { tip:{x,y}, wand, arm, pose, lights:[{x,y,z,col,pow}], w:[..], ex, blaze:[{x,y,w,h,s}] }
   frame(o, dt) {
     if (this.lost) return;
-    const { R, W, H, U } = this, r = this.now; this.t += dt; const t = this.t, u = this.mat.uniforms; R.clear(); this.seen = Math.min(1, this.seen + dt * 1.6);
+    const { R, W, H } = this, r = this.now; this.t += dt; const t = this.t, u = this.mat.uniforms; R.clear(); this.seen = Math.min(1, this.seen + dt * 1.6);
     const px = o.tip.x, py = o.tip.y, fl = 1 + .07 * Math.sin(t * 9.1) * Math.sin(t * 3.7) + .05 * Math.sin(t * 17.3 + 1) + .04 * Math.sin(t * 5.3), look = r?.look || LOOK.hall;
     if (r) {
       const lw = look.w || [1, 1, 1], w = (o.w || [1, 1, 1]).map((v, i) => v * lw[i]), f = r.sets.map(s => s.startsWith('fire') ? fl : 1); for (let i = 0; i < 3; i++) u['w' + i].value.setScalar(r.sets[i] ? w[i] * f[i] : 0);

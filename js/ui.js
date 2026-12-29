@@ -115,7 +115,7 @@ ${S.fix ? `<div class="card done" role="status"><h3>해결했습니다</h3><p>${
       return `<div><h2>${ROUND}문제 가운데 ${n}문제를 맞혔습니다</h2><p>${say}${Z.top ? ' 지금까지 가장 높은 점수입니다.' : ''}</p></div><div class="row">${btn('zstart', '새로 10문제 풀기', { cls: 'go' })}${again}</div>
 <h3>이번에 나온 주문</h3><div class="score">${Z.list.map(q => { const s = find[q.s], ok = q.pick === q.hit; return btn('peek', `${ICON[ok ? 'ok' : 'no']}<b>${s.kr}</b><span>${s.effect}</span>`, { arg: s.id, cls: ok ? 'ok' : 'no', label: `${ok ? '맞힘' : '틀림'}. ${s.kr}. ${s.effect}. 주문책에서 보기` }); }).join('')}</div><p class="dim">누르면 주문책에서 그 주문을 볼 수 있습니다.</p>`;
     }
-    const done = bank.filter(e => seen[e.id] !== undefined).length, pct = (done / bank.length * 100).toFixed(1);
+    const done = bank.filter(e => seen[e.id] !== undefined).length;
     return `<div><h2>퀴즈</h2><p class="big">주문책에 있는 주문 ${ALL.length}개로 만든 문제가 ${bank.length.toLocaleString('ko')}개 있습니다. 한 번에 10문제씩, 보기 네 개 가운데 하나를 고릅니다.</p></div>
 <div class="row">${btn('zstart', '시작하기', { cls: 'go' })}${again}</div>
 <div class="card"><h3>지금까지</h3><div class="level still" role="img" aria-label="풀어 본 문제 ${done}개"><i style="transform:scaleX(${done / bank.length})"></i></div><dl class="tally"><dt>풀어 본 문제</dt><dd>${done.toLocaleString('ko')} / ${bank.length.toLocaleString('ko')}</dd><dt>다시 풀 문제</dt><dd>${wrong}</dd><dt>가장 높은 점수</dt><dd>${S.log.rounds ? `${S.log.best} / ${ROUND}` : '아직 없음'}</dd></dl></div>
@@ -139,9 +139,11 @@ ${S.mode !== 'adv' ? '' : `<div class="card"><h3>주문 듣기</h3>${!Voice.supp
 };
 const SPEAKER = m => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.5v5h4l5.5 4.5v-14L7 9.5z" fill="currentColor"/>${m ? '<path d="M16 9l5.5 6M21.5 9L16 15" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>' : '<path d="M15.8 8.6a5 5 0 010 6.8M18.4 6a8.6 8.6 0 010 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>'}</svg>`;
 let shown = '';
+// 휴대폰에서는 그림이 위에 붙어 있다. 화면이 바뀌면 제목이 가려지지 않게 맨 위로 올린다
+export const narrow = () => innerWidth <= 820 && innerHeight > 500, toTop = () => { if (narrow()) scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
 export function draw() {
   const f = document.activeElement, key = panel.contains(f) && f.dataset.act ? `[data-act="${f.dataset.act}"]${f.dataset.arg !== undefined ? `[data-arg="${f.dataset.arg}"]` : ''}` : '';
-  panel.innerHTML = VIEW[S.view](); if (S.view === 'book') sift(); const page = S.view + (S.view === 'quiz' ? S.z.on + S.z.i : S.spell.id + S.m + S.step); if (page !== shown) { shown = page; panel.scrollTop = 0; }
+  panel.innerHTML = VIEW[S.view](); if (S.view === 'book') sift(); const page = S.view + (S.view === 'quiz' ? S.z.on + S.z.i : S.spell.id + S.m + S.step); if (page !== shown) { shown = page; panel.scrollTop = 0; toTop(); }
   if (key) panel.querySelector(key)?.focus({ preventScroll: true });
   document.body.dataset.view = S.view; document.body.dataset.pen = inp() === 'touch' && S.mode !== 'beg' && (S.view === 'mission' || (S.view === 'practice' && S.step !== 'demo')) ? 'on' : '';      // 그리는 화면에서만 스크롤을 막는다
   document.body.dataset.q = S.view === 'quiz' && S.z.on === 'play' ? S.z.list[S.z.i].t : ''; $('#mode').textContent = MODE[S.mode].kr;

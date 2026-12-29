@@ -1,9 +1,9 @@
 // 문제은행: 주문책에 실린 주문 179개로 만든 선다형 문제. 한 판에 10문제씩 뽑는다.
 // 문제마다 바뀌지 않는 이름(id)이 있어, 푼 문제와 틀린 문제를 기억해 두었다가 다음 판에 쓴다.
-import { SPELLS, byId } from './spells.js';
+import { SPELLS } from './spells.js';
 import { ALL, find } from './lore.js';
 
-const any = a => a[Math.floor(Math.random() * a.length)], mixUp = a => a.map(v => [Math.random(), v]).sort((p, q) => p[0] - q[0]).map(p => p[1]);
+const mixUp = a => a.map(v => [Math.random(), v]).sort((p, q) => p[0] - q[0]).map(p => p[1]);
 // 앞 글자에 받침이 있는지에 따라 알맞은 조사를 붙인다
 const jong = w => { const c = w.charCodeAt(w.length - 1) - 0xAC00; return c >= 0 && c < 11172 ? c % 28 : 0; };
 export const tail = (w, pair) => pair[jong(w) ? 0 : 1], josa = (w, pair) => w + tail(w, pair), ro = w => jong(w) && jong(w) !== 8 ? '으로' : '로';      // 받침에 맞는 조사
@@ -50,8 +50,7 @@ const PAIRS = [
   ['aguamenti', '‘인센디오’로 붙은 불을 끌 때 알맞은 주문은?', 'aguamenti', 'water ice undo smoke wind storm vanish shield camp path'], ['protego', '‘스투페파이’가 날아올 때 막는 주문은?', 'protego', 'shield camp undo @fight @bind'],
 ];
 
-export const VOICED = new Set(SPELLS.map(s => s.id));          // 목소리 파일이 있는 주문. 듣고 맞히는 문제에 쓴다
-export const useVoices = ids => { for (const i of ids) if (find[i]) VOICED.add(i); bank = null; };
+export const VOICED = new Set(ALL.map(s => s.id));          // 목소리 파일이 있는 주문. 듣고 맞히는 문제에 쓴다
 let bank = null;
 export function all() {
   if (bank) return bank; const o = [], add = (t, k, s) => o.push({ id: `${t}:${k}`, t, k, s });

@@ -51,7 +51,7 @@ export function picture(name) {
 const FX = {
   // 주문책에만 있는 주문: 지팡이 끝에서 갈래 색의 빛이 터져 한 바퀴 돌며 흩어진다
   spark: { d: 2.3, f(e) {
-    const { ctx: c, u, t, k, o, col } = e, w = '255,255,255', h = ease(t * 2.2), x = mix(o.x, e.g.x, h), y = mix(o.y, e.g.y, h) - Math.sin(h * 3.14) * .08 * u, r = ease((t - .42) * 1.7) * .30 * u, a = 1 - io((t - 1.2) / 1.1);
+    const { ctx: c, u, t, o, col } = e, w = '255,255,255', h = ease(t * 2.2), x = mix(o.x, e.g.x, h), y = mix(o.y, e.g.y, h) - Math.sin(h * 3.14) * .08 * u, r = ease((t - .42) * 1.7) * .30 * u, a = 1 - io((t - 1.2) / 1.1);
     if (t < .5) spawn(e, 190, sparks(e, x, y, .16, [col, col, w], .7)); if (t > .45) burst(e, 'b', 90, i => { const z = i / 90 * TAU * 2, v = (.32 + .5 * (i % 7) / 7) * u; return { x: e.g.x, y: e.g.y, vx: Math.cos(z) * v, vy: Math.sin(z) * v - .1 * u, l: rnd(.7, 1.7), r: rnd(.004, .013) * u, c: i % 3 ? col : w }; });
     c.globalCompositeOperation = 'lighter'; if (t < .55) { glow(c, x, y, .15 * u, col, .9); glow(c, x, y, .04 * u, w, 1); } else { glow(c, e.g.x, e.g.y, (.16 + .5 * hit(t, .45, 4)) * u, col, a * .8); ring(c, e.g.x, e.g.y, r, .012 * u * a, `rgba(${col},${.7 * a})`); ring(c, e.g.x, e.g.y, r * .72, .005 * u * a, `rgba(255,255,255,${.6 * a})`);
       for (let i = 0; i < 5; i++) { const z = t * 2.4 + i / 5 * TAU; glow(c, e.g.x + Math.cos(z) * r, e.g.y + Math.sin(z) * r, .035 * u, col, a); glow(c, e.g.x + Math.cos(z) * r, e.g.y + Math.sin(z) * r, .012 * u, w, a); } }
@@ -92,7 +92,7 @@ const FX = {
     spawn(e, 46, () => ({ x: x + rnd(-.13, .13) * u, y: y + .2 * u, vx: rnd(-.03, .03) * u, vy: rnd(-.24, -.06) * u, l: 1.4, r: rnd(.003, .007) * u, c: rnd() < .6 ? '255,226,150' : '255,255,255' })); for (let i = 0; i < 2; i++) { c.strokeStyle = `rgba(255,232,170,${.16 * fade(k)})`; c.lineWidth = .006 * u; c.beginPath(); for (let j = 0; j <= 40; j++) { const q = j / 40, a = q * 9 + t * 3 + i * Math.PI; c[j ? 'lineTo' : 'moveTo'](x + Math.cos(a) * .13 * u * (1 - q * .5), y + (.24 - q * .42) * u); } c.stroke(); } move(e); dots(e, fade(k));
   }, s(e) { const p = this.at(e), a = fade(e.k); return { lights: [lamp3(p.x, p.y + .08 * e.u, '255,222,150', 1.8 * a)], sprites: e.bare ? [] : [{ name: 'feather', x: p.x, y: p.y, h: .46 * e.u, rot: Math.sin(e.t * 1.5) * .24 - .35, a: fade(e.k, .06, .15), lum: .8, lit: .45 }] }; } },
   incendio: { d: 3.8, f(e) {
-    const { ctx: c, u, t, k, tip, g } = e, dx = g.x - tip.x, dy = g.y - tip.y, L = Math.hypot(dx, dy) || 1;
+    const { ctx: c, u, k, tip, g } = e, dx = g.x - tip.x, dy = g.y - tip.y, L = Math.hypot(dx, dy) || 1;
     if (k < .72) spawn(e, 170, () => { const v = rnd(.5, 1.1) * u, s = rnd(-.20, .20); return { x: tip.x, y: tip.y, vx: (dx / L * Math.cos(s) - dy / L * Math.sin(s)) * v, vy: (dy / L * Math.cos(s) + dx / L * Math.sin(s)) * v, l: rnd(.5, 1.1), r: rnd(.02, .05) * u, q: rnd() < .3 }; });
     move(e, -.75, 1); c.globalCompositeOperation = 'lighter';
     for (const q of e.p) { const z = q.a / q.l; if (q.q) glow(c, q.x, q.y, .008 * u, '255,214,140', 1 - z); else glow(c, q.x, q.y, q.r * (1 + z * 1.5), z < .25 ? '255,225,150' : z < .55 ? '255,140,40' : '210,50,15', (1 - z) * .34); }
