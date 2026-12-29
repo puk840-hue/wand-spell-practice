@@ -59,11 +59,12 @@ export function drawArm(c, w, tip, W, H, dt, bare) {
   const U = Math.min(W, H), sd = w.hand === 'left' ? -1 : 1, q = U * .0046, L = q;
   const P = { x: W / 2 + sd * U * .44, y: H + U * .34 }, E = { x: W / 2 + sd * U * .62, y: H + U * .5 };
   let a = Math.atan2(P.x - tip.x, P.y - tip.y); a = ang.v = ang.v === null ? a : ang.v + (a - ang.v) * (1 - Math.exp(-dt * 16));   // 손목이 살짝 늦게 따라온다
-  const sin = Math.sin(a), cos = Math.cos(a), at = (x, y) => ({ x: tip.x + x * cos * L + y * sin * L, y: tip.y - x * sin * L + y * cos * L });
+  // 아래쪽을 겨눌 때는 지팡이를 앞으로 뻗은 것처럼 짧게 보여 손이 화면 안에 남게 한다
+  const sin = Math.sin(a), cos = Math.cos(a), k = bare ? 1 : Math.max(.42, Math.min(1, (H - U * .1 - tip.y) / (GRIP * L * Math.max(.3, cos)))), hold = GRIP * k, at = (x, y) => ({ x: tip.x + x * cos * L + y * sin * L, y: tip.y - x * sin * L + y * cos * L });
   const place = () => { c.translate(tip.x, tip.y); c.rotate(-a); c.scale(L, L); };
   if (bare) { c.save(); place(); drawWand(c, w); c.restore(); return; }
   const [, sh, sm, sl] = get(w, 'skin'), lining = get(w, 'sleeve')[1];
-  const wr = at(sd * 3, GRIP + 18), d = Math.hypot(E.x - wr.x, E.y - wr.y) || 1, fx = (E.x - wr.x) / d, fy = (E.y - wr.y) / d, nx = -fy, ny = fx;
+  const wr = at(sd * 3, hold + 18), d = Math.hypot(E.x - wr.x, E.y - wr.y) || 1, fx = (E.x - wr.x) / d, fy = (E.y - wr.y) / d, nx = -fy, ny = fx;
   const on = (l, s) => [wr.x + fx * l + nx * s, wr.y + fy * l + ny * s], cuff = Math.min(24 * q, d * .5), end = d + U * .3;
   const poly = p => { c.beginPath(); p.forEach((v, i) => c[i ? 'lineTo' : 'moveTo'](...v)); c.closePath(); };
   const across = (r, ...cs) => { const g = c.createLinearGradient(...on(0, r), ...on(0, -r)); cs.forEach((v, i) => g.addColorStop(i / (cs.length - 1), v)); return g; };
@@ -78,10 +79,10 @@ export function drawArm(c, w, tip, W, H, dt, bare) {
   c.fillStyle = lining; c.beginPath(); c.moveTo(...on(cuff - 1 * q, 17 * q)); c.quadraticCurveTo(...on(cuff - 6.5 * q, 0), ...on(cuff - 1 * q, -17 * q)); c.lineTo(...on(cuff + 7 * q, -17.6 * q)); c.quadraticCurveTo(...on(cuff + 1.5 * q, 0), ...on(cuff + 7 * q, 17.6 * q)); c.closePath(); c.fill();
   c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineWidth = .9 * q; c.beginPath(); c.moveTo(...on(cuff + 5 * q, 16.6 * q)); c.quadraticCurveTo(...on(cuff - .4 * q, 0), ...on(cuff + 5 * q, -16.6 * q)); c.stroke();
   // 손과 지팡이
-  place(); const flip = f => { c.save(); c.translate(0, GRIP); c.scale(sd * .88, .88); f(); c.restore(); };
+  place(); const flip = f => { c.save(); c.translate(0, hold); c.scale(sd * .88, .88); f(); c.restore(); };
   const S = d => new Path2D(d), finger = (d, r) => { c.strokeStyle = sl; c.lineWidth = r + 1.5; c.stroke(S(d)); c.strokeStyle = sm; c.lineWidth = r; c.stroke(S(d)); c.save(); c.translate(-.5, -r * .2); c.strokeStyle = sh; c.lineWidth = r * .42; c.stroke(S(d)); c.restore(); };
   flip(() => { const g = c.createLinearGradient(-14, 0, 20, 6); g.addColorStop(0, sh); g.addColorStop(.6, sm); g.addColorStop(1, sl); const p = S('M-8 25C-15 16 -15 2 -9 -9C-4 -16 11 -17 16 -10C22 0 20 14 13 27C6 32 -3 31 -8 25Z'); c.fillStyle = g; c.fill(p); c.strokeStyle = sl; c.lineWidth = .9; c.stroke(p); });
-  c.save(); drawWand(c, w); c.restore();
+  c.save(); c.scale(1, k); drawWand(c, w); c.restore();
   flip(() => {
     finger('M13 13.5Q5 10.5 -6 13.5', 7); finger('M16 6Q5 2 -8.5 5.6', 7.8); finger('M16.5 -2.4Q5 -6.8 -9 -2.6', 8.2); finger('M13.6 -10.4Q4 -15 -7.4 -11', 8);
     finger('M-8 21Q-14.5 9 -8.6 -5.5', 8.6); c.fillStyle = 'rgba(255,240,230,.75)'; c.beginPath(); c.ellipse(-8.9, -6.4, 2.1, 3, .35, 0, 7); c.fill();
