@@ -14,6 +14,14 @@ function kid(c, x, y, k, r = 0, o = {}) { at(c, x, y, k, r, c => {
   shape(c, 'M-8 -20A2.6 3.4 0 1 1 -8.1 -20ZM9 -20A2.6 3.4 0 1 1 8.9 -20Z', '#1a2026'); shape(c, o.sad ? 'M-6 -4Q0 -10 6 -4' : 'M-7 -9Q0 -1 7 -9', null, '#8a3b2a', 2.6); }); }
 const flame = (c, x, y, h, t, i) => { const w = h * .42, d = sin(t * 7 + i * 2) * w * .3, p = (k, col) => shape(c, `M${x - w * k} ${y}C${x - w * 1.3 * k} ${y - h * .4 * k} ${x - w * .3 * k + d} ${y - h * .55 * k} ${x + d * 1.4} ${y - h * k * (1 + .08 * sin(t * 11 + i))}C${x + w * .5 * k + d} ${y - h * .6 * k} ${x + w * 1.3 * k} ${y - h * .4 * k} ${x + w * k} ${y}Z`, col); p(1, '#e8501f'); p(.7, '#ff9a2e'); p(.4, '#ffe58a'); };
 
+// 연습할 때의 1인칭 배경. 안내선이 잘 보이도록 가운데는 어둡고 단순하게 둔다
+export function classroom(c, t) {
+  bg(c, '#1c3038', '#12242b'); bricks(c, '#21373f', 470); shape(c, 'M400 300L400 120A100 100 0 0 1 600 120L600 300Z', '#0e2033'); shape(c, 'M409 300L409 122A91 91 0 0 1 591 122L591 300Z', '#1b3a58'); for (const [x, y, r] of [[440, 110, 2], [468, 200, 1.6], [556, 90, 2.2], [530, 238, 1.6], [574, 180, 1.8]]) { c.fillStyle = `rgba(225,240,250,${.55 + .35 * sin(t * 1.4 + x)})`; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); } shape(c, 'M500 32L500 300M405 150L595 150M405 225L595 225', null, '#0e2033', 7); shape(c, 'M385 304h230', null, '#2f4a52', 14);
+  for (const d of [-1, 1]) { const x = 500 + d * 330; shape(c, `M${x - 95} 120h190v350h-190Z`, '#2b2420'); for (let j = 0; j < 3; j++) for (let i = 0; i < 7; i++) shape(c, `M${x - 84 + i * 24} ${134 + j * 112 + (i * 11 + j * 5) % 18}h20V${228 + j * 112}h-20Z`, ['#5a302d', '#2d484d', '#5c5030', '#3a3a52', '#40543c'][(i * 2 + j) % 5]); }
+  floor(c, 470, '#241f1c'); shape(c, 'M-900 470h2800', null, '#33291f', 12); shape(c, 'M150 540L850 540L920 640L80 640Z', '#4a3323'); shape(c, 'M150 540L850 540', null, '#6a4a31', 9);
+  for (const x of [215, 785]) { shape(c, `M${x - 11} 470h22v76h-22Z`, '#d9d0ba'); flame(c, x, 470, 36 + sin(t * 9 + x) * 4, t, x); lit(c, x, 445, 190, '255,175,90', .3 + .03 * sin(t * 11 + x)); }
+}
+
 export const MISSIONS = [
   { id: 'fire', title: '불이 난 교실', ask: '마법약 솥이 넘쳐 책상에 불이 붙었습니다. 불이 커튼까지 번지기 전에 꺼야 합니다.', ans: ['aguamenti'], g: [500, 420],
     hint: '불을 끄려면 지팡이에서 무엇이 나와야 할까요?', done: '물줄기가 불을 껐습니다. 책상은 조금 그을렸지만 모두 무사합니다.',
