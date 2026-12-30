@@ -33,10 +33,10 @@ export const year = () => YEARS.find(y => !full(y)) || 0;                 // 지
 export const todo = () => left(year())[0] || null;                        // 다음에 익힐 주문
 // 미션의 답: 학년 주문(ans)과 연구실 주문(lab). 획득한 것만 쓸 수 있다
 export const fits = (m, id) => m.ans.includes(id) || !!m.lab?.includes(id), answers = m => [...m.ans, ...m.lab || []].filter(has);
-export const open = m => (full(m.y) || !!S.solved[m.id]) && answers(m).length > 0;
+export const open = m => (m.y === 'lab' ? answers(m).some(id => byId[id].year === null) : (full(m.y) || !!S.solved[m.id]) && answers(m).length > 0);          // 연구 미션은 그 답이 되는 연구실 주문을 하나라도 획득하면 열린다
 export const nextMission = (i = S.m) => { const n = MISSIONS.length, L = Array.from({ length: n }, (_, k) => (i + 1 + k) % n).filter(k => open(MISSIONS[k])); return L.find(k => !S.solved[MISSIONS[k].id]) ?? L[0] ?? -1; };
 // 학년 시험: 그 학년 주문을 모두 획득하고 미션도 모두 풀면 열린다. 다섯 문제 가운데 네 문제를 맞히면 합격
-export const PASS_AT = 4, undone = y => MISSIONS.filter(m => m.y === y && !S.solved[m.id]).length, cleared = y => full(y) && !undone(y), passed = y => (S.pass[y] || 0) >= PASS_AT;
+export const PASS_AT = 4, undone = y => MISSIONS.filter(m => m.y === y && !S.solved[m.id]).length, cleared = y => y !== 'lab' && full(y) && !undone(y), passed = y => (S.pass[y] || 0) >= PASS_AT;
 /* ---------- 연구실 ---------- */
 export const free = s => s.year === null, banned = s => s.year === 0 || s.id === 'avadakedavra';          // free: 연구실에서 정하는 주문. banned: 연습만 할 수 있는 금지된 주문
 export const found = () => LAB.filter(s => has(s.id)).length, waiting = () => mine().filter(s => !has(s.id)), untried = () => LEVELS.flat().find(s => !s.way) || null;      // 획득한 수, 정했지만 아직 획득하지 않은 주문, 다음에 연구할 주문

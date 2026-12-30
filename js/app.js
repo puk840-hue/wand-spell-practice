@@ -24,7 +24,8 @@ const cv = $('#stage'), cx = cv.getContext('2d'), cam = $('#cam'), panel = $('#p
 const BEAM = ['stupefy', 'expelliarmus', 'incendio', 'aguamenti'];
 // 거의 곧은 동작인지. 카메라에서는 지팡이를 옮기기만 해도 이런 모양이 나오므로 조심해서 받아들인다
 const straight = id => { const p = byId[id].pts; let L = 0; for (let i = 1; i < p.length; i++) L += Math.hypot(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y); return Math.hypot(p[p.length - 1].x - p[0].x, p[p.length - 1].y - p[0].y) > L * .93; };
-const LAND = { aguamenti: .5, incendio: .5, lumos: .4, wingardium: .6, alohomora: .8, reparo: .5, riddikulus: .45, revelio: .5, silencio: .5, patronum: 1.2, ventus: .6, scourgify: .7, accio: .5, reducio: .6, engorgio: .6, avis: .9, herbivicus: .7, flipendo: .3, descendo: .6, tarantallegra: .5, reducto: .42, pointme: 1.2, ascendio: .4, bombarda: .5, ebublio: .5, furnunculus: .4, metelojinx: 1.1, meteolojinx: .9, tergeo: .5, cistem: .8, reparifarge: 1.2, titillando: .45, mimblewimble: .5, locomotorwibbly: .45, salviohexia: .7, specialis: .9 };   // 주문이 장면에 닿기까지 걸리는 시간(초)
+const LAND = { aguamenti: .5, incendio: .5, lumos: .4, wingardium: .6, alohomora: .8, reparo: .5, riddikulus: .45, revelio: .5, silencio: .5, patronum: 1.2, ventus: .6, scourgify: .7, accio: .5, reducio: .6, engorgio: .6, avis: .9, herbivicus: .7, flipendo: .3, descendo: .6, tarantallegra: .5, reducto: .42, pointme: 1.2, ascendio: .4, bombarda: .5, ebublio: .5, furnunculus: .4, metelojinx: 1.1, meteolojinx: .9, tergeo: .5, cistem: .8, reparifarge: 1.2, titillando: .45, mimblewimble: .5, locomotorwibbly: .45, salviohexia: .7, specialis: .9, muffliato: .6, vermillious: .7, cantis: .5, lacarnum: .5, flagrante: .8, glacius: .5, fumos: .4, nebulus: .6, flipendomaxima: .42, confringo: .62, waddiwasi: .48, caveinimicum: .7, araniaexumai: 1.12, episkey: .9, vulnera: 1.2, ferula: .6, skurge: .7, depulso: .42, mobiliarbus: .6, mobilicorpus: .75, colloportus: .9, homenum: .5, aparecium: .7, apparevestigium: .4, serpensortia: .45, orchideous: .5, avifors: 1.1, felifors: 1, strigiforma: 1, veraverto: 1.4, diminuendo: .5, inflatus: .5, colovaria: .7, duro: .55, spongify: .5, evanesco: .6, deletrius: .9, defodio: .45, deprimo: 1, diffindo: .35, impervius: 1, pack: .5,
+  petrificus: .42, immobulus: .85, impedimenta: .8, incarcerous: .42, brachiabindo: .42, fulgari: .45, locomotormortis: .42, colloshoo: .45, levicorpus: .48, obscuro: .9, obliviate: .6, confundo: .45, somnium: .9, legilimens: .8, rictusempra: .4, densaugeo: .6, slugulus: .42, mucus: .6, melofors: .85, anteoculatia: .6, langlock: 1.15, entomorphis: .95, nox: .3, surgito: .9, relashio: .78, vipera: 1.1 };   // 주문이 장면에 닿기까지 걸리는 시간(초)
 const VOICE_WAIT = 2800, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pick = a => a[Math.floor(Math.random() * a.length)], shuffle = a => a.map(v => [Math.random(), v]).sort((p, q) => p[0] - q[0]).map(p => p[1]);
 
@@ -44,14 +45,14 @@ const inBox = (p, b) => ({ x: b.x + p.x / 100 * b.s, y: b.y + p.y / 100 * b.s })
 const cover = () => { const k = Math.max(W / cam.videoWidth, H / cam.videoHeight); return { w: cam.videoWidth * k, h: cam.videoHeight * k }; };
 const toStage = p => { const c = cover(); return { x: (W / 2 + (p.x - .5) * c.w) / U, y: (H / 2 + (p.y - .5) * c.h) / U }; };
 const toVideo = (x, y) => { const c = cover(); return { x: (x - W / 2) / c.w + .5, y: (y - H / 2) / c.h + .5 }; };
-const goal = () => { const [u, v] = mission().g; return stage?.now ? stage.pic(u, v) : { x: W * u, y: H * (1 - v) }; };
+const goal = id => { const [u, v] = mission().g; return !stage?.now ? { x: W * u, y: H * (1 - v) } : SCENE[mission().id].goal?.(stage, id, S.mem) || stage.pic(u, v); };
 function setGate() {
   if (S.view === 'practice') { const p = inBox(S.spell.pts[0], guideBox()); caster.gate = { x: p.x / U, y: p.y / U, r: S.step === 'solo' ? .11 : .08 }; } else caster.gate = null;
 }
 
 /* ---------- 장소: 방, 음악, 둘레의 소리 ---------- */
 const roomOf = () => S.view === 'intro' ? 'gate' : S.view === 'lab' ? 'lab' : ['home', 'quiz', 'exam'].includes(S.view) ? 'great' : S.view === 'mission' ? (playing() ? SCENE[mission().id].room : 'great') : 'hall';
-const needs = SC => { for (const n of SC.pics || []) stage.sprite(n).catch?.(() => {}); };          // 장면이 바뀌는 순간에 끊기지 않도록 그림을 미리 받는다
+const needs = SC => { for (const n of [...SC.pics || [], ...Object.entries(SC.more || {}).flatMap(([id, l]) => has(id) ? l : [])]) stage.sprite(n).catch?.(() => {}); };          // 장면이 바뀌는 순간에 끊기지 않도록 그림을 미리 받는다
 function place() {
   const r = roomOf(); if (stage && stage.want !== r) stage.enter(r).catch(e => { console.warn(r, e); });
   if (S.view === 'intro') return; const M = playing() && SCENE[mission().id];
@@ -141,7 +142,7 @@ function cast(id, aimed, hit, quiet) {
   if (p.at > performance.now() + 1) utter(id).then(d => { if (pend === p) p.at = performance.now() + Math.min(750, d * 550); });
 }
 function fire() {
-  const { id, aimed, hit } = pend, o = pose ? { x: pose.x * U, y: pose.y * U } : { x: W / 2, y: H * .8 }, g = aimed ? goal() : target(id, o); pend = null;
+  const { id, aimed, hit } = pend, o = pose ? { x: pose.x * U, y: pose.y * U } : { x: W / 2, y: H * .8 }, g = aimed ? goal(id) : target(id, o); pend = null;
   const s = byId[id], col = SPARK[s.cat], own = fx.has(id); toast(s.title, s.color || `rgb(${col})`); if (own) A.sfx(id); if (hit) { S.mem.id = SCENE[mission().id].as?.[id] || id; S.mem.spell = id; S.mem.at = LAND[id] ?? .7; }
   fx.play(own ? id : 'spark', o, own ? g : { x: W / 2, y: H * .42 }, () => { if (hit) solve(); mark = null; if (S.view === 'practice') celebrate(); sync(); }, hit, col, aimed);
 }
@@ -386,7 +387,7 @@ function step(now, dt) {
   if (e) { o.sprites.push(...e.sprites || []); o.blaze.push(...e.blaze || []); }
   if (S.view === 'exam' && S.x.on === 'end' && S.x.won) medal(o, dt);
   if (S.view === 'lab' && inRoom && !fx.now) board(o, b);
-  const cam3 = over?.cam || e?.cam; if (stage && !calm && (cam3 || swung)) { swung = !!cam3; const [z, x, y] = cam3 || [1, .5, .5]; stage.zoom = z; stage.focus = [x, y]; }          // 시점이 움직이는 장면과 효과
+  const cam3 = over?.cam?.[3] ? over.cam : calm ? null : over?.cam || e?.cam; if (stage && (cam3 || swung)) { swung = !!cam3; const [z, x, y] = cam3 || [1, .5, .5]; stage.zoom = z; stage.focus = [x, y]; }          // 시점이 움직이는 장면과 효과. 네 번째 값이 있으면 처음부터 가까이서 보는 장면
   veil.classList.toggle('dark', S.view === 'intro' && gateAt === null); if (S.view === 'intro') gateStep(dt, o, P); else veiled = Math.max(0, veiled - dt * 1.1);
   if (S.view === 'wand') o.show = { x: W / 2, y: H * .26, len: Math.min(W * .84, H * 1.2), rot: Math.PI / 2 - .10 };
   if (S.view === 'practice' && S.step === 'trace') o.ex *= .82; loadDim += ((inRoom || !stage?.now ? 1 : .2) - loadDim) * (1 - Math.exp(-dt * 7)); o.ex *= loadDim;
@@ -463,7 +464,7 @@ const ACT = {
   // 이미 획득한 주문의 동작을 바꾸면 새 동작으로 다시 획득해야 한다
   decide() { const s = S.study; if (!S.draft) return; if (s.way && s.way !== S.draft) for (const k of ['got', 'stars', 'know']) { delete S[k][s.id]; store.set(k, S[k]); } LAB.decide(s.id, S.draft); A.sfx('star', { vol: .7 }); ACT.learn(s.id); },
   // 획득한 주문을 쓸 수 있는 미션으로
-  use(id) { const L = MISSIONS.map((m, i) => i).filter(i => MISSIONS[i].lab?.includes(id) && open(MISSIONS[i])), i = L.find(i => !S.solved[MISSIONS[i].id]) ?? L[0]; if (i >= 0) S.m = i; show('mission'); },
+  use(id) { const L = MISSIONS.map((m, i) => i).filter(i => fits(MISSIONS[i], id) && open(MISSIONS[i])), i = L.find(i => !S.solved[MISSIONS[i].id]) ?? L[0]; if (i >= 0) S.m = i; show('mission'); },
   enter(y) { const L = MISSIONS.map((m, i) => i).filter(i => MISSIONS[i].y === +y && open(MISSIONS[i])), i = L.find(i => !S.solved[MISSIONS[i].id]) ?? L[0]; if (i >= 0) S.m = i; show('mission'); },
   exam(y) { S.x = { on: 'home', y: +y, list: [], i: 0 }; stage?.sprite('medal'); show('exam'); }, xstart: examStart, xpick: examPick, xnext: examNext, xskip() { if (task()?.pick === null && !busy()) { clear(); examMark(''); } },
   mnext() { const i = nextMission(); setMission(i < 0 ? S.m : i); },

@@ -45,7 +45,7 @@ const chant = (s, live) => `<p class="kr${live ? ' live' : ''}" aria-label="${la
 // 방금 주문을 획득했을 때, 그리고 한 학년을 마쳤을 때
 function gained() {
   const n = S.news, y = n.y, up = year(), s = byId[n.id], M = MISSIONS.some(m => m.y === y);
-  if (free(s)) { const use = MISSIONS.some(m => m.lab?.includes(s.id) && open(m)), w = waiting()[0]; return `<div class="card won" role="status"><h3>${t.school.card}</h3><p><b>${s.title}</b>${lang === 'ko' ? ` <span lang="en">${s.name}</span>` : ''}. ${t.school.slot}</p>${use ? `<p>${t.lab.useText}</p>` : ''}</div><div class="row">${use ? btn('use', t.lab.use, { arg: s.id, cls: 'go' }) : ''}${w ? btn('spell', t.school.next, { arg: w.id, cls: use ? '' : 'go' }) : ''}${untried() ? btn('go', t.lab.back, { arg: 'lab', cls: use || w ? '' : 'go' }) : ''}</div>`; }
+  if (free(s)) { const use = MISSIONS.some(m => fits(m, s.id) && open(m)), w = waiting()[0]; return `<div class="card won" role="status"><h3>${t.school.card}</h3><p><b>${s.title}</b>${lang === 'ko' ? ` <span lang="en">${s.name}</span>` : ''}. ${t.school.slot}</p>${use ? `<p>${t.lab.useText}</p>` : ''}</div><div class="row">${use ? btn('use', t.lab.use, { arg: s.id, cls: 'go' }) : ''}${w ? btn('spell', t.school.next, { arg: w.id, cls: use ? '' : 'go' }) : ''}${untried() ? btn('go', t.lab.back, { arg: 'lab', cls: use || w ? '' : 'go' }) : ''}</div>`; }
   return `<div class="card won" role="status"><h3>${t.school.card}</h3><p><b>${s.title}</b>${lang === 'ko' ? ` <span lang="en">${s.name}</span>` : ''}. ${t.school.slot}</p>${y ? `<p>${up ? t.school.opened(y) : `${t.school.opened(y)} ${t.school.all}`}</p>` : ''}</div><div class="row">${y && M ? btn('enter', t.school.enter(y), { arg: y, cls: 'go' }) : ''}${todo() ? btn('todo', y ? t.school.up(up) : t.school.next, { cls: y && M ? '' : 'go' }) : ''}</div>`;
 }
 // 아직 획득하지 않았을 때 알려 주는 한 줄
@@ -104,9 +104,9 @@ const sitting = y => cleared(y) ? btn('exam', `${medal(y)}<span>${passed(y) ? t.
 // 시험에 나온 주문마다 한 줄. 누르면 연습으로 간다
 const marks = (L, act, say) => `<div class="score">${L.map(([s, ok]) => btn(act, `${ICON[ok ? 'ok' : 'no']}<b>${esc(s.title)}</b><span>${esc(s.effect)}</span>`, { arg: s.id, cls: ok ? 'ok' : 'no', label: esc(say(ok, s.title, s.effect)) })).join('')}</div>`;
 // 미션 번호. 학년마다 한 줄이고, 잠긴 학년은 몇 개가 모자란지만 알려 준다
-const seals = () => YEARS.map(y => {
+const seals = () => [...YEARS, 'lab'].map(y => {
   const L = MISSIONS.map((m, i) => ({ m, i })).filter(x => x.m.y === y); if (!L.length) return '';
-  return `<div class="yrow"><h3 class="yh">${t.year(y)} <small>${t.theme[y]}</small></h3><div class="list seals">${L.map(({ m, i }, k) => open(m) ? btn('m', `<b${S.solved[m.id] ? ' class="seal"' : ''}>${k + 1}</b>${stars(S.solved[m.id])}`, { arg: i, on: i === S.m, label: esc(t.mission.label(y, k + 1, t.missions[m.id].title, S.solved[m.id])) }) : btn('m', LOCK, { off: true, cls: 'lock', label: t.mission.lock })).join('')}</div>${sitting(y)}</div>`;
+  return `<div class="yrow"><h3 class="yh">${y === 'lab' ? t.mission.lab : t.year(y)} <small>${y === 'lab' ? t.mission.labSub : t.theme[y]}</small></h3><div class="list seals">${L.map(({ m, i }, k) => open(m) ? btn('m', `<b${S.solved[m.id] ? ' class="seal"' : ''}>${k + 1}</b>${stars(S.solved[m.id])}`, { arg: i, on: i === S.m, label: esc(t.mission.label(y, k + 1, t.missions[m.id].title, S.solved[m.id])) }) : btn('m', LOCK, { off: true, cls: 'lock', label: t.mission.lock })).join('')}</div>${y === 'lab' ? L.every(x => open(x.m)) ? '' : `<p class="dim">${t.mission.labHow}</p>` : sitting(y)}</div>`;
 }).join('');
 
 const VIEW = {
@@ -152,7 +152,7 @@ ${banned(s) ? `<p class="dim">${t.school.dark}</p>` : ''}${free(s) ? `<p class="
     if (!open(m)) { const y = year(); return `<div><h2>${t.school.none}</h2></div><p class="big">${t.school.why(y)}</p><h3>${t.school.left}</h3><div class="list">${left(y).map(s => cell(s, 'learn')).join('')}</div>${btn('todo', t.school.go, { cls: 'go' })}${seals()}`; }
     const X = t.missions[m.id], ans = answers(m).map(id => byId[id]), a = ans[0], mates = MISSIONS.filter(x => x.y === m.y), last = S.fix && cleared(m.y) && !passed(m.y);
     return `<div><p class="dim">${N.of(m.y, mates.indexOf(m) + 1, mates.length)}</p><h2>${X.title}</h2></div><p class="big">${X.ask}</p>
-${S.fix ? `<div class="card done" role="status"><h3>${N.solved}</h3><p>${X.done}</p><p>${stars(S.solved[m.id])} ${N.ans(ans.map(s => s.title))}</p>${last ? `<p>${t.exam.open(m.y)}</p>` : ''}</div><div class="row">${last ? btn('exam', t.exam.go(m.y), { arg: m.y, cls: 'go' }) : ''}${btn('mnext', N.next, last ? {} : { cls: 'go' })}${btn('m', N.again, { arg: S.m })}</div>`
+${S.fix ? `<div class="card done" role="status"><h3>${N.solved}</h3><p>${X.by?.[S.mem.spell] || X.done}</p><p>${stars(S.solved[m.id])} ${N.ans(ans.map(s => s.title))}</p>${last ? `<p>${t.exam.open(m.y)}</p>` : ''}</div><div class="row">${last ? btn('exam', t.exam.go(m.y), { arg: m.y, cls: 'go' }) : ''}${btn('mnext', N.next, last ? {} : { cls: 'go' })}${btn('m', N.again, { arg: S.m })}</div>`
     : `${S.mode === 'beg' ? choices('choose', S.opts, S.out, S.fixing && S.opts.find(x => fits(m, x))) : ready() ? `<p class="dim">${N[S.mode]}</p>` : prep()}${S.note ? `<p class="hint" role="status">${esc(S.note)}</p>` : ''}${S.hint ? `<div class="card"><p>${X.hint}</p>${S.hint > 1 ? `<p class="kr">${a.title}</p><p class="dim">${a.effect}.</p>` : ''}${S.hint > 2 ? ols(a) : ''}</div>` : ''}${S.hint < (S.mode === 'beg' ? 1 : 3) ? btn('hint', N.hints[S.hint]) : ''}`}
 ${seals()}`;
   },

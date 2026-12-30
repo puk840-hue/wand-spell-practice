@@ -1,14 +1,51 @@
 // 나중에 더한 미션 장면 스물한 가지. 쓰는 법은 scenes.js와 같다. m.tip: 지금 지팡이 끝, m.side: 손의 반대편(-1이면 왼쪽)
 // cam: 시점(확대, 가로, 세로), ex: 화면 밝기, hush: 해결되면 장소의 소리도 멎는다
 import { TAU, glow, clamp, mix, ease, io } from './effects.js';
-import { clouds, rain, bolt, glint } from './effects2.js';
-const sin = Math.sin, cos = Math.cos, abs = Math.abs, ss = (a, b, x) => io((x - a) / (b - a)), pop = (t, t0, k) => t > t0 ? Math.exp(-(t - t0) * k) : 0;
-const at = (st, u, v) => st.pic(u, v), IH = st => st.H / st.cover()[1], R1 = i => (i * .6180339) % 1, R2 = i => (i * .7548777) % 1, R3 = i => (i * .5698403) % 1;
-const shade = (x, y, w, a, k = .11) => ({ name: 'cloud', x, y, h: w * k, stretch: w, tint: [0, 0, 0], lum: 0, a });          // 물건 밑의 그림자
-const add = (c, f) => { c.save(); c.globalCompositeOperation = 'lighter'; f(); c.restore(); };
+import { clouds, rain, bolt, glint, NOTE } from './effects2.js';
+const sin = Math.sin, cos = Math.cos, abs = Math.abs, NOTES = typeof Path2D === 'undefined' ? null : new Path2D(NOTE);
+export const ss = (a, b, x) => io((x - a) / (b - a)), pop = (t, t0, k) => t > t0 ? Math.exp(-(t - t0) * k) : 0;
+export const at = (st, u, v) => st.pic(u, v), IH = st => st.H / st.cover()[1], R1 = i => (i * .6180339) % 1, R2 = i => (i * .7548777) % 1, R3 = i => (i * .5698403) % 1;
+export const shade = (x, y, w, a, k = .11) => ({ name: 'cloud', x, y, h: w * k, stretch: w, tint: [0, 0, 0], lum: 0, a });          // 물건 밑의 그림자
+export const add = (c, f) => { c.save(); c.globalCompositeOperation = 'lighter'; f(); c.restore(); };
 // 대연회장 가운데에 선 나무 인형. d_로 시작하는 그림은 모두 발의 자리와 크기를 맞추어 그려 두었다
-const FOOT = .048, spot = st => ({ ...at(st, .5, .125), h: IH(st) * .60 });
-const man = (st, act, f = 0, o = {}) => { const p = spot(st); return { name: 'd_' + act, x: p.x, y: p.y, h: p.h, full: 1, piv: [.5, FOOT], f, lum: .54, lit: .45, ...o }; };
+export const FOOT = .048, spot = st => ({ ...at(st, .5, .125), h: IH(st) * .60 });
+export const man = (st, act, f = 0, o = {}) => { const p = spot(st); return { name: 'd_' + act, x: p.x, y: p.y, h: p.h, full: 1, piv: [.5, FOOT], f, lum: .54, lit: .45, ...o }; };
+// 잠든 이의 머리 위로 피어오르는 글자
+export const zzz = (c, x, y, U, t) => { for (let i = 0; i < 4; i++) { const q = (t * .45 + i / 4) % 1, s = (.016 + .024 * q) * U; c.save(); c.translate(x + (.03 + .10 * q) * U, y - .20 * q * U); c.rotate(-.12 + .1 * sin(t * 2 + i)); c.globalAlpha = Math.min(1, q * 6) * (1 - q); c.lineCap = c.lineJoin = 'round'; for (const [w, col] of [[.42, 'rgba(60,54,130,.55)'], [.22, '#dfe2ff']]) { c.strokeStyle = col; c.lineWidth = w * s; c.beginPath(); c.moveTo(-.55 * s, -.6 * s); c.lineTo(.55 * s, -.6 * s); c.lineTo(-.55 * s, .6 * s); c.lineTo(.55 * s, .6 * s); c.stroke(); } c.restore(); } };
+// 화면을 메우는 안개
+export const fog = (st, t, n, k, y0, y1, tint, a) => Array.from({ length: n }, (_, i) => { const q = ((R1(i + 1) + t * .020 * (i % 2 ? 1 : -1)) % 1 + 1) % 1; return { name: 'cloud', f: i % 3, x: st.W * (q * 1.3 - .15), y: st.H * mix(y0, y1, R2(i + 1)), h: (.24 + .18 * R3(i)) * st.U, stretch: (.9 + .6 * R1(i + 4)) * st.U, tint, lum: .7, lit: .25, a: a * k * sin(Math.min(1, q * 6, (1 - q) * 6) * Math.PI / 2) }; });
+// 연구실 주문에 걸린 결투 상대의 모습. T: 맞은 뒤 흐른 시각. 얼굴이 달라지는 것은 머리만 크게 그린 그림을 겹친다
+const face = (p, name, f, o = {}) => ({ name, full: 1, x: p.x, y: p.y - p.h * .705, h: p.h * .407, piv: [.5, .5], f, lum: .54, lit: .45, ...o }), jolt = (T, k = .05, w = 11, d = 1.6) => sin(T * w) * k * Math.exp(-T * d);
+// 몸을 묶은 빛나는 끈
+function cords(st, name, col) { if (st.sprites[name]) return; const v = document.createElement('canvas'); v.width = 460; v.height = 602; const c = v.getContext('2d'); c.lineCap = 'round'; for (const [y, r] of [[240, 68], [282, 68], [326, 66], [404, 45], [494, 37]]) for (const [w, a, q] of [[26, .12, col], [15, .34, col], [7, .95, col], [2.6, .9, '255,252,240']]) { c.strokeStyle = `rgba(${q},${a})`; c.lineWidth = w; c.beginPath(); c.moveTo(230 - r, y - 5); c.quadraticCurveTo(230, y + 17, 230 + r, y - 5); c.stroke(); } st.paint(name, v); }
+const HIT = {
+  petrificus: (st, p, T) => [man(st, 'stiff', 0, { rot: jolt(T, .06) })],
+  impedimenta: (st, p, T, m) => [man(st, 'aim', idle(m.t0 + (1 - Math.exp(-T * 2.2)) * .5), { tint: [.86, .95, 1.10] })],
+  immobulus: (st, p, T, m) => [man(st, 'aim', idle(m.t0), { tint: [.72, .92, 1.16] })],
+  incarcerous: (st, p, T) => [man(st, 'rope', clamp(T / 1.1) * 8, { rot: jolt(Math.max(0, T - 1), .04, 9, .8) * (T > 1) })],
+  brachiabindo: (st, p, T) => { cords(st, 'cords_b', '150,196,255'); return [man(st, 'stiff', 0, { rot: jolt(T, .05, 13, .5) }), man(st, 'x', 0, { name: 'cords_b', rot: jolt(T, .05, 13, .5), lum: .95, lit: 0, a: ease(T * 2.4) * (.62 + .20 * sin(T * 4)) })]; },
+  fulgari: (st, p, T) => { cords(st, 'cords_f', '255,196,84'); return [man(st, 'stiff', 0, { rot: jolt(T, .05, 13, .5) }), man(st, 'x', 0, { name: 'cords_f', rot: jolt(T, .05, 13, .5), lum: 1.25, lit: 0, a: ease(T * 2.4) * (.88 + .12 * sin(T * 5)) })]; },
+  somnium: (st, p, T) => [man(st, 'sleep', clamp(T / 1.3) * 9, { rot: sin(T * 1.5) * .010 })],
+  levicorpus: (st, p, T) => [{ ...man(st, 'upside', T * 9, { loop: 1 }), y: p.y - p.h * mix(.62, 1.07, ease(T / .6)), piv: [.5, .965], rot: sin(T * 2.1) * .10 * Math.exp(-T * .18) }],
+  rictusempra: (st, p, T) => [man(st, 'tickle', Math.floor(T * 15), { loop: 1, x: p.x + sin(T * 17) * .006 * st.U })],
+  densaugeo: (st, p, T) => [man(st, 'still', 0, { rot: 0 }), face(p, 'd_teeth', clamp(T / 1.5) * 9)],
+  anteoculatia: (st, p, T) => [man(st, 'still'), face(p, 'd_antler', clamp(T / 1.6) * 9, { y: p.y - p.h * .774, h: p.h * .4625 })],
+  langlock: (st, p, T) => [man(st, 'still', 0), face(p, 'd_tongue', T < .3 ? 2.4 * (1 - T / .3) : .9 * Math.max(0, sin(T * 11)) * clamp((3.4 - T) * .5))],
+  slugulus: (st, p, T) => [man(st, 'retch', T * 1.75, { loop: 1 }), ...[0, 1, 2, 3].map(i => { const z = clamp((T - .55 - i * .57) / .3), d = i % 2 ? 1 : -1, x = p.x + (.03 + d * (.03 + .055 * i) * (.6 + .4 * z)) * p.h; return z <= 0 ? null : { name: 'slug', f: i % 2, x, y: p.y - (z < 1 ? (1 - z * z) * .62 * p.h : 0) + .012 * i * p.h, h: .050 * p.h * (1 + .05 * sin(T * 6 + i)), stretch: .108 * p.h * (1 - .07 * sin(T * 6 + i)), piv: [.5, 0], flip: d < 0, rot: z < 1 ? z * 7 : 0, tint: [1.1, 1.2, .8], lum: .85, lit: .35 }; }).filter(Boolean)],
+  mucus: (st, p, T) => { const q = (T + .5) % 1.15, w = q < .5 ? -.05 * (q / .5) ** 2 : .15 * Math.exp(-(q - .5) * 6); return [man(st, 'still', 0, { rot: w, y: p.y, h: p.h * (1 + (q < .5 ? .015 * q : -.05 * Math.exp(-(q - .5) * 7))) })]; },
+  melofors: (st, p, T) => [man(st, 'pump', T * 8, { loop: 1, x: p.x + sin(T * 1.9) * .03 * p.h })],
+  entomorphis: (st, p, T) => [man(st, 'bug', T * 12, { loop: 1, x: p.x + Math.round(sin(T * 2.3) * 3) / 3 * .03 * p.h })],
+  cantis: (st, p, T) => [man(st, 'sing', T * 9, { loop: 1 })],
+  colloshoo: (st, p, T) => [man(st, 'wobble', T * 9, { loop: 1 })],
+  locomotormortis: (st, p, T) => [man(st, 'wobble', T * 6.5, { loop: 1, x: p.x + sin(T * 2.6) * .02 * p.h })],
+  inflatus: (st, p, T) => { const k = ease(T / .9), g = st.sprites.d_still?.got; return [man(st, 'still', 0, { y: p.y - (.10 * k + .025 * sin(T * 1.7) * k) * p.h, x: p.x + sin(T * .9) * .06 * p.h * k, rot: sin(T * 1.2) * .10 * k, stretch: g ? g.px[0] * p.h / g.full[1] * (1 + .62 * k + .03 * sin(T * 30) * (1 - k)) : undefined })]; },
+};
+// 상대를 바꾼 주문이 화면에 남기는 것들: 잠, 노래, 재채기
+function aftermath(c, id, T, p, U, t) {
+  if (id === 'somnium' && T > .8) zzz(c, p.x, p.y - p.h * .80, Math.max(U * .8, p.h * 1.1), t);
+  if (id === 'cantis') { c.save(); for (let i = 0; i < 6; i++) { const q = (T * .42 + i / 6) % 1, s = (.0026 + .0022 * R1(i)) * p.h, a = Math.min(1, q * 6) * (1 - q) * ease(T * 2); c.save(); c.translate(p.x + (.05 + .30 * q * (i % 2 ? 1 : -1) + .02 * sin(T * 4 + i)) * p.h, p.y - (.74 + .34 * q) * p.h); c.rotate(.25 * sin(T * 3 + i)); c.scale(s, s); c.globalAlpha = a; c.lineWidth = 3; c.strokeStyle = 'rgba(70,34,10,.8)'; c.stroke(NOTES); c.fillStyle = i % 2 ? '#ffe08a' : '#ffc4e6'; c.fill(NOTES); c.restore(); } c.restore(); }
+  if (id === 'mucus') { const q = (T + .5) % 1.15 - .5; if (q > 0 && T > .1) { c.save(); for (let i = 0; i < 22; i++) { const z = q / (.35 + .3 * R1(i)); if (z >= 1) continue; const a = -.2 + .9 * R2(i), v = (.12 + .34 * R3(i)) * p.h, d = i % 2 ? 1 : -1, x = p.x + d * cos(a) * v * z, y = p.y - .74 * p.h + sin(a) * v * z * .6 + z * z * .10 * p.h; c.fillStyle = `rgba(206,236,150,${.75 * (1 - z)})`; c.beginPath(); c.arc(x, y, (.004 + .006 * R1(i + 3)) * p.h, 0, TAU); c.fill(); } c.restore(); } }
+}
 const TIP = [[.551, .825], [.558, .819], [.583, .817], [.576, .821], [.596, .789], [.503, .680], [.554, .718], [.593, .815]], idle = t => abs((t * 2.6) % 6 - 3);
 const wandAt = (st, f) => { const p = spot(st), i = clamp(Math.floor(f), 0, 7), a = TIP[i], b = TIP[Math.min(7, i + 1)], q = f - i; return { x: p.x + (mix(a[0], b[0], q) - .5) * p.h * 460 / 602, y: p.y - (mix(a[1], b[1], q) - FOOT) * p.h }; };          // 인형이 쥔 지팡이의 끝(d_aim의 장마다 잰 자리)
 // 붉은 주문이 a에서 b로 날아간다
@@ -49,9 +86,9 @@ export const SCENE2 = {
   wilt: { room: 'green', pics: ['bloom'], amb: 'amb_night', d: 4.2, f(t, s, st) { const p = at(st, .5, .178); return { sprites: [bloom(st, p, 15 * clamp((s - .02) / .94))], lights: [{ x: p.x, y: p.y - st.U * .25, z: 2.2, col: '190,255,150', pow: 1.8 * ss(0, .3, s) * (1 - ss(.7, 1, s)) }], p }; },
     over(c, t, s, st, W, H, U, o) { if (s <= .1) return; add(c, () => { for (let i = 0; i < 26; i++) { const z = (t * (.10 + .06 * R1(i)) + R2(i)) % 1; glow(c, o.p.x + (R1(i) - .5) * .95 * U + sin(t + i) * .02 * U, o.p.y - z * .75 * U, (.004 + .004 * R3(i)) * U * 3, i % 3 ? '200,255,150' : '255,236,190', .55 * sin(z * Math.PI) * ss(.1, .5, s)); } }); } },
   // 꽃밭을 갉아 먹는 벌레 떼. 새들이 날아와 쫓는다(새는 아비스 주문의 효과가 그린다)
-  bugs: { room: 'green', pics: ['bloom', 'bird'], amb: 'amb_bugs', hush: 1, d: 3.6, f(t, s, st) { const p = at(st, .5, .178); return { sprites: [bloom(st, p, 15)], p }; }, over(c, t, s, st, W, H, U, o) {
-    const n = 110; c.save(); for (let i = 0; i < n; i++) { const off = clamp(s * 1.5 - R2(i) * .55) ** 2; if (off >= 1) continue; const a = i * 2.399, r = (.10 + .42 * R1(i)) * U, w = t * (1.1 + R3(i)) * (i % 2 ? 1 : -1) + a, x = o.p.x + cos(w) * r * 1.05 + sin(t * 5 + i) * .015 * U + cos(a) * off * W * .8, y = o.p.y - (.10 + .52 * R2(i + 9)) * U + sin(w * 1.7) * r * .22 + cos(t * 7 + i * 3) * .010 * U - off * H * .5, z = (.0045 + .0045 * R3(i + 2)) * U, fl = sin(t * 60 + i * 5);
-      c.save(); c.translate(x, y); c.rotate(sin(w * 2 + i) * .7); c.fillStyle = 'rgba(210,220,230,.38)'; for (const d of [-1, 1]) { c.beginPath(); c.ellipse(d * z * 1.1, -z * .5, z * 1.5, z * (.35 + .35 * abs(fl)), d * (.5 + .4 * fl), 0, TAU); c.fill(); } c.fillStyle = '#17120c'; c.beginPath(); c.ellipse(0, 0, z * .75, z * 1.35, 0, 0, TAU); c.fill(); c.fillStyle = '#5c7a24'; c.beginPath(); c.ellipse(0, z * .25, z * .45, z * .75, 0, 0, TAU); c.fill(); c.restore(); } c.restore();
+  bugs: { room: 'green', pics: ['bloom', 'bird'], amb: 'amb_bugs', hush: 1, d: 3.6, f(t, s, st, m) { const p = at(st, .5, .178), ice = s > 0 && m.spell === 'immobulus'; if (s <= 0) m.t0 = t; return { sprites: [bloom(st, p, 15)], p, ice, still: ice ? m.t0 + Math.max(0, (m.t || 0) - 1.7) : null, cold: ice ? 1 - ss(.42, .5, s) : 0 }; }, over(c, t, s, st, W, H, U, o) {
+    if (o.ice) { t = o.still; s = clamp((s - .47) / .53); } const n = 110; c.save(); for (let i = 0; i < n; i++) { const off = clamp(s * 1.5 - R2(i) * .55) ** 2; if (off >= 1) continue; const a = i * 2.399, r = (.10 + .42 * R1(i)) * U, w = t * (1.1 + R3(i)) * (i % 2 ? 1 : -1) + a, x = o.p.x + cos(w) * r * 1.05 + sin(t * 5 + i) * .015 * U + cos(a) * off * W * .8, y = o.p.y - (.10 + .52 * R2(i + 9)) * U + sin(w * 1.7) * r * .22 + cos(t * 7 + i * 3) * .010 * U - off * H * .5, z = (.0045 + .0045 * R3(i + 2)) * U, fl = sin(t * 60 + i * 5);
+      c.save(); c.translate(x, y); c.rotate(sin(w * 2 + i) * .7); c.fillStyle = 'rgba(210,220,230,.38)'; for (const d of [-1, 1]) { c.beginPath(); c.ellipse(d * z * 1.1, -z * .5, z * 1.5, z * (.35 + .35 * abs(fl)), d * (.5 + .4 * fl), 0, TAU); c.fill(); } if (o.cold > 0) glow(c, 0, 0, z * 4.5, '150,214,255', .5 * o.cold); c.fillStyle = '#17120c'; c.beginPath(); c.ellipse(0, 0, z * .75, z * 1.35, 0, 0, TAU); c.fill(); c.fillStyle = '#5c7a24'; c.beginPath(); c.ellipse(0, z * .25, z * .45, z * .75, 0, 0, TAU); c.fill(); c.restore(); } c.restore();
   } },
   // 길을 막고 선 빈 갑옷. 맞으면 이음매가 풀려 뒤로 무너진다(무너지는 시각은 물리 계산에서 뽑은 장면의 시각)
   knight: { room: 'corr', d: 3.3, snd: [[.10, 'armor']], beat: t => Math.floor((t + 1.6) / 7), beatSnd: 'visor', f(t, s) {
@@ -65,16 +102,20 @@ export const SCENE2 = {
   /* ---------- 4학년 ---------- */
   // 굴 입구를 막은 돌무더기. 산산이 부서지면 빛이 든다
   rubble: { room: 'vine', pics: ['rubble', 'chunk', 'cloud'], amb: 'amb_pit', d: 2.6, snd: [[.05, 'rocks']], f(t, s, st, m) {
-    const U = st.U, h = IH(st) * .605, p = at(st, .5, .143), T0 = m.t || 0, g = at(st, .5, .42), gone = s > .03, L = [{ name: 'rubble', full: 1, x: p.x, y: p.y, h, piv: [.5, .042], f: gone ? 1 : 0, lum: .50, lit: .55, tint: [.78, .96, .90] }];
+    const U = st.U, h = IH(st) * .605, p = at(st, .5, .143), T0 = m.t || 0, g = at(st, .5, .42), id = m.spell, calm = s > 0 && (id === 'evanesco' || id === 'deprimo'), gone = s > .03 && !calm, base = { name: 'rubble', full: 1, x: p.x, y: p.y, h, piv: [.5, .042], lum: .50, lit: .55, tint: [.78, .96, .90] };
+    if (calm) { const k = ss(.02, id === 'evanesco' ? .62 : .50, s), sink = id === 'deprimo', D = sink && T0 < 2.6 ? Array.from({ length: 9 }, (_, i) => ({ name: 'cloud', f: i % 3, x: g.x + (i - 4) * .12 * U, y: p.y - (.06 + .10 * R1(i)) * U - T0 * .05 * U, h: (.22 + .16 * R2(i)) * U * (1 + T0 * .4), tint: [.62, .72, .66], lum: .7, lit: .3, a: .7 * clamp(T0 * 5) * clamp(1 - T0 / 2.6) })) : []; return { vines: 0, w: [1, .42 + 1.98 * ss(.1, 1, s)], sprites: [...(sink ? [{ ...base, f: 1, a: ss(.5, 1, k) }] : []), ...(k < 1 ? [{ ...base, f: 0, y: p.y + (sink ? .42 * h * k * k + sin(t * 47) * .004 * U * (1 - k) : 0), melt: sink ? 0 : k, a: sink ? 1 - ss(.55, 1, k) : 1 }] : []), ...D] }; }
+    const L = [{ ...base, f: gone ? 1 : 0 }];
     if (gone && T0 < 2.4) { for (let i = 0; i < 26; i++) { const a = R1(i) * TAU, v = (.35 + .9 * R2(i)) * U, y = g.y + (sin(a) * v * .8 - .55 * U) * T0 + 1.1 * U * T0 * T0 + (R3(i) - .5) * .3 * U; if (y < st.H * 1.15) L.push({ name: 'chunk', f: i % 6, x: g.x + (R2(i + 7) - .5) * .4 * U + cos(a) * v * T0, y, h: (.05 + .09 * R3(i + 4)) * U * (1 + T0 * .6), rot: a + T0 * (R1(i + 2) - .5) * 16, lum: .42, lit: .4, tint: [.58, .80, .72] }); } }
     if (gone && T0 < 3) for (let i = 0; i < 9; i++) L.push({ name: 'cloud', f: i % 3, x: g.x + (i - 4) * .11 * U * (1 + T0 * .5), y: g.y + (.12 - .10 * R1(i)) * U - T0 * .05 * U, h: (.30 + .20 * R2(i)) * U * (1 + T0 * .5), tint: [.62, .72, .66], lum: .7, lit: .3, a: .75 * clamp(T0 * 8) * clamp(1 - T0 / 3) }); return { vines: 0, w: [1, gone ? 1 + 1.4 * ss(.1, 1, s) : .42], sprites: L };
   }, over(c, t, s, st, W, H, U) { if (s <= .1) return; const p = at(st, .5, .46), h = IH(st), k = ss(.15, .8, s); add(c, () => { glow(c, p.x, p.y, h * .34, '255,214,150', .34 * k); glow(c, p.x, p.y, h * .16, '255,240,206', .36 * k); }); } },
   // 갈림길. 북쪽을 가리킨 빛이 숲을 빠져나가는 길로 이끈다
-  forest: { room: 'forest', amb: 'amb_wood', d: 5, f(t, s, st) {
-    const k = ss(.30, 1, s); return { w: [1, .55 + 1.1 * k], cam: s > .3 ? [1 + .9 * k, mix(.5, .79, k), mix(.5, .37, k)] : null, k };
+  forest: { room: 'forest', amb: 'amb_wood', d: 5, f(t, s, st, m) {
+    const k = ss(.30, 1, s); return { w: [1, .55 + 1.1 * k], cam: s > .3 ? [1 + .9 * k, mix(.5, .79, k), mix(.5, .37, k)] : null, k, id: m.spell };
   }, over(c, t, s, st, W, H, U, o) {
     const G = [[.445, .04], [.50, .13], [.575, .215], [.66, .285], [.735, .345], [.80, .385], [.855, .405]], P = z => { const f = clamp(z) * 5.999, i = Math.floor(f), q = f - i, [a, b, d, e] = [G[Math.max(0, i - 1)], G[i], G[i + 1], G[Math.min(6, i + 2)]], cr = j => .5 * (2 * b[j] + (d[j] - a[j]) * q + (2 * a[j] - 5 * b[j] + 4 * d[j] - e[j]) * q * q + (3 * b[j] - a[j] - 3 * d[j] + e[j]) * q ** 3); return at(st, cr(0), cr(1)); };
     add(c, () => { if (s <= 0) { for (let i = 0; i < 3; i++) { const p = at(st, [.20, .50, .77][i] + sin(t * .5 + i * 2) * .015, .44 + sin(t * .8 + i) * .015), a = .55 + .25 * sin(t * 1.7 + i * 2.1); glow(c, p.x, p.y, .085 * U, '96,170,255', a); glow(c, p.x, p.y, .034 * U, '176,220,255', a * 1.3); glow(c, p.x, p.y, .011 * U, '245,250,255', 1); } return; }
+      if (o.id === 'vermillious') { const z = s < .5 ? mix(1, .30, ss(.12, .5, s)) : mix(.30, 1, ss(.56, .98, s)), h = P(z), r = mix(.040, .012, z) * U, x = h.x + sin(t * 3.4) * r * .8, y = h.y - r * (2.2 + .25 * abs(sin(t * 5))), a = ss(.10, .16, s); glow(c, h.x, h.y, r * 5, '255,190,96', .34 * a); glow(c, x, y, r * 6, '255,176,84', .50 * a); glow(c, x, y, r * 1.7, '255,222,150', .95 * a); glow(c, x, y, r * .6, '255,252,232', a); const e = P(1); glow(c, e.x, e.y, IH(st) * .20, '255,206,130', .40 * o.k); return; }
+      if (o.id === 'apparevestigium') { const run = ss(.05, .70, s), n = 26; for (let i = 0; i < n; i++) { const z = i / (n - 1); if (z > run) break; const a = P(z), b = P(Math.min(1, z + .02)), q = Math.atan2(b.y - a.y, b.x - a.x), r = mix(.020, .0052, z) * U, d = i % 2 ? 1 : -1, x = a.x - sin(q) * d * r * 1.1, y = a.y + cos(q) * d * r * .5, on = clamp((run - z) * 14), w = .75 + .25 * sin(t * 3 - i * .6); glow(c, x, y, r * 3.2, '255,190,90', .45 * on * w); c.fillStyle = `rgba(255,232,164,${.92 * on * w})`; c.save(); c.translate(x, y); c.scale(1, .55); c.rotate(q); c.beginPath(); c.ellipse(r * .35, 0, r * .72, r * .44, 0, 0, TAU); c.fill(); c.beginPath(); c.ellipse(-r * .75, 0, r * .36, r * .32, 0, 0, TAU); c.fill(); c.restore(); } const e = P(1); glow(c, e.x, e.y, IH(st) * .20, '255,206,130', .40 * o.k); return; }
       const run = ss(.15, .75, s), n = 34; for (let i = 0; i < n; i++) { const z = i / (n - 1); if (z > run) break; const p = P(z), q = .55 + .45 * sin(t * 4 - i * .7), r = mix(.030, .010, z) * U; glow(c, p.x, p.y, r * 2.2, '255,216,130', .55 * q); glow(c, p.x, p.y, r * .7, '255,248,220', .8 * q); } const h = P(run); glow(c, h.x, h.y, .09 * U * (1 - run * .5), '255,226,150', .9); const e = P(1); glow(c, e.x, e.y, IH(st) * .20, '255,206,130', .40 * o.k); });
   } },
   // 마른 우물 바닥. 위로 솟구쳐 별이 가득한 하늘로 나온다
@@ -82,10 +123,10 @@ export const SCENE2 = {
     const k = clamp((s - .06) / .8) ** 1.7, z = 1 + 7.5 * k, a = ss(.42, .74, s), h = Math.max(st.H, st.W / 1.6) * (1.16 - .10 * ss(.42, 1, s)); return { cam: s > 0 && s < 1 ? [z, .5, .5 + .21 * Math.min(1, k * 40)] : null, w: [1 + .5 * k, 1 - .8 * k], sprites: a > 0 ? [{ name: 'sky', x: st.W / 2 + sin(t * .5) * .006 * st.W, y: st.H / 2 + sin(t * .9) * .010 * st.H - (1 - ss(.42, 1, s)) * .06 * st.H, h, raw: 1, lit: 0, a }] : [], a };
   }, over(c, t, s, st, W, H, U, o) { if (o.a <= .3) return; add(c, () => { for (let i = 0; i < 26; i++) glow(c, R1(i) * W, R2(i) * H * .42, (.004 + .006 * R3(i) ** 2) * U, '226,236,255', o.a * Math.max(0, sin(t * (.8 + R3(i)) + i * 2)) ** 3); }); } },
   // 결투 상대가 주문을 쏘려는 순간
-  bout: { room: 'great', pics: ['d_aim', 'd_knock', 'd_still', 'wand'], d: 2.6, snd: [[.10, 'clack']], f(t, s, st, m) {
-    const p = spot(st), T0 = m.t || 0, w = wandAt(st, idle(t)), arm = m.id === 'expelliarmus', q = .5 + .5 * sin(t * 5); if (s <= 0) return { sprites: [shade(p.x, p.y, p.h * .34, .6), man(st, 'aim', idle(t))], lights: [{ ...w, z: 2.6, col: '255,84,60', pow: 1.6 + 1.8 * q }], tip: w, q };
+  bout: { room: 'great', pics: ['d_aim', 'd_knock', 'd_still', 'wand'], more: { petrificus: ['d_stiff'], brachiabindo: ['d_stiff'], fulgari: ['d_stiff'], incarcerous: ['d_rope'], somnium: ['d_sleep'], levicorpus: ['d_upside'] }, d: 2.6, snd: [[.10, 'clack']], f(t, s, st, m) {
+    const p = spot(st), T0 = m.t || 0, w = wandAt(st, idle(t)), arm = m.id === 'expelliarmus', q = .5 + .5 * sin(t * 5); if (s <= 0) { m.t0 = t; return { sprites: [shade(p.x, p.y, p.h * .34, .6), man(st, 'aim', idle(t))], lights: [{ ...w, z: 2.6, col: '255,84,60', pow: 1.6 + 1.8 * q }], tip: w, q }; } const pose = HIT[m.spell]; if (pose) return { sprites: [shade(p.x, p.y, p.h * .34, .6), ...pose(st, p, T0, m)], id: m.spell, T0, p };
     if (!arm) return { sprites: [shade(p.x, p.y, p.h * .34, .6 * (1 - ss(.1, .5, s))), man(st, 'knock', clamp((T0 - .04) / 1.2) * 14, { y: p.y + .10 * p.h * ss(.4, 1.1, T0) })] }; const h = Math.min(T0, 1.7); return { sprites: [shade(p.x, p.y, p.h * .34, .6), man(st, 'still'), ...(T0 < 1.7 ? [{ name: 'wand', x: w.x + h * .34 * st.W, y: w.y - h * 1.0 * st.U + h * h * .85 * st.U, h: .26 * p.h, rot: -h * 13, lum: .85, lit: .5 }] : [])] };
-  }, over(c, t, s, st, W, H, U, o) { if (s > 0) return; add(c, () => { glow(c, o.tip.x, o.tip.y, (.05 + .025 * o.q) * U, '255,84,60', .9); glow(c, o.tip.x, o.tip.y, .014 * U, '255,236,220', 1); for (let i = 0; i < 9; i++) { const z = (t * 1.3 + i / 9) % 1, a = i * 2.4 + t * 2; glow(c, o.tip.x + cos(a) * (1 - z) * .11 * U, o.tip.y + sin(a) * (1 - z) * .11 * U, .010 * U, '255,130,96', sin(z * Math.PI)); } }); } },
+  }, over(c, t, s, st, W, H, U, o) { if (s > 0) { if (o.id) aftermath(c, o.id, o.T0, o.p, U, t); return; } add(c, () => { glow(c, o.tip.x, o.tip.y, (.05 + .025 * o.q) * U, '255,84,60', .9); glow(c, o.tip.x, o.tip.y, .014 * U, '255,236,220', 1); for (let i = 0; i < 9; i++) { const z = (t * 1.3 + i / 9) % 1, a = i * 2.4 + t * 2; glow(c, o.tip.x + cos(a) * (1 - z) * .11 * U, o.tip.y + sin(a) * (1 - z) * .11 * U, .010 * U, '255,130,96', sin(z * Math.PI)); } }); } },
 
   /* ---------- 5학년 ---------- */
   // 터지기 직전의 마법약. 거품 막이 솥을 감싸 폭발을 가둔다(막은 에버블리오 주문의 효과가 그린다)
@@ -96,11 +137,12 @@ export const SCENE2 = {
     c.globalCompositeOperation = 'lighter'; glow(c, o.c.x, o.c.y, .17 * U, '130,255,90', (.45 + .2 * sin(t * 11)) * o.hot); for (let i = 0; i < 12; i++) { const z = (t * 1.6 + R2(i)) % 1, a = -1.57 + (R1(i + Math.floor(t * 1.6 + R2(i)) * 3) - .5) * 2.2; glow(c, o.c.x + cos(a) * z * .26 * U, o.c.y + sin(a) * z * .30 * U + z * z * .16 * U, .008 * U, '214,255,150', o.hot * (1 - z)); } c.restore();
   } },
   // 상처 없이 이겨야 하는 결투: 맞힌 징크스대로 인형이 우스꽝스러워진다
-  duel: { room: 'great', pics: ['d_aim', 'd_still', 'd_dance', 'd_tickle', 'd_jelly', 'd_boils', 'd_tongue'], d: 1.6, f(t, s, st, m) {
+  duel: { room: 'great', goal: (st, id) => { const p = spot(st), k = { densaugeo: .650, langlock: .650, mucus: .677, anteoculatia: .80, colloshoo: .02, locomotormortis: .22 }[id]; return k ? { x: p.x, y: p.y - p.h * k } : at(st, .5, .46); }, pics: ['d_aim', 'd_still', 'd_dance', 'd_tickle', 'd_jelly', 'd_boils', 'd_tongue'], more: { densaugeo: ['d_teeth'], anteoculatia: ['d_antler'], slugulus: ['d_retch', 'slug'], melofors: ['d_pump'], entomorphis: ['d_bug'], cantis: ['d_sing'], colloshoo: ['d_wobble'], locomotormortis: ['d_wobble'], levicorpus: ['d_upside'] }, d: 1.6, f(t, s, st, m) {
     const p = spot(st), T0 = m.t || 0, sh = shade(p.x, p.y, p.h * .34, .6); if (s <= 0) return { sprites: [sh, man(st, 'aim', idle(t))] };
+    const pose = HIT[m.spell]; if (pose) return { sprites: [sh, ...pose(st, p, T0, m)], id: m.spell, T0, p };
     const act = { tarantallegra: 'dance', titillando: 'tickle', locomotorwibbly: 'jelly' }[m.id]; if (act) return { sprites: [sh, man(st, act, Math.floor(T0 * 12), { loop: 1 })] }; if (m.id === 'furnunculus') return { sprites: [sh, man(st, 'boils', clamp(T0 / 1.7) * 11)] };
     return { sprites: [sh, man(st, 'still'), { name: 'd_tongue', full: 1, x: p.x, y: p.y - p.h * .705, h: p.h * .407, piv: [.5, .5], f: clamp(T0 / 2.2) * 14, lum: .54, lit: .45 }] };
-  } },
+  }, over(c, t, s, st, W, H, U, o) { if (o.id) aftermath(c, o.id, o.T0, o.p, U, t); } },
 
   /* ---------- 6학년 ---------- */
   // 천장에 걸린 날씨 마법이 고장 나 대연회장에 진짜 폭풍이 분다
@@ -119,13 +161,13 @@ export const SCENE2 = {
 
   /* ---------- 7학년 ---------- */
   // 숨어 있는 야영지로 다가오는 불빛. 보호 마법이 서면 알아채지 못하고 지나간다
-  camp: { room: 'camp', amb: 'amb_camp', d: 5, beat: t => Math.floor((t + 1) / 6), beatSnd: 'twig', f(t, s, st) {
+  camp: { room: 'camp', pics: ['cloud'], amb: 'amb_camp', d: 5, beat: t => Math.floor((t + 1) / 6), beatSnd: 'twig', f(t, s, st, m) {
     const ih = IH(st), hot = st.now?.hot || [], blaze = hot.map(([u, v, h], i) => { const p = at(st, u, v), z = h * ih * 1.45; return { x: p.x, y: p.y, w: z * .84, h: z, s: (i * .29) % 1, a: .95 }; }), away = ss(.30, 1, s), L = [0, 1, 2].map(i => { const near = s > 0 ? 1 : ss(0, 14, t), a = [.13, .60, .87][i], b = [.24, .50, .74][i], u = mix(a, b, near) + sin(t * .35 + i * 2) * .025 + away * (i === 0 ? -.45 : .62), v = .445 + .012 * sin(t * 3.1 + i * 2) + .02 * near, p = at(st, u, v); return { ...p, k: (.55 + .45 * near) * (1 - ss(.75, 1, s)), sw: sin(t * .8 + i * 2.2) * .55 + (away ? (i ? 1 : -1) * away : 0) }; });
-    return { blaze, lights: [L[1].k > 0 ? { x: L[1].x, y: L[1].y, z: 5, col: '205,226,255', pow: 2.8 * L[1].k } : null, L[0].k > 0 ? { x: L[0].x, y: L[0].y, z: 5, col: '205,226,255', pow: 2.4 * L[0].k } : null].filter(Boolean), L, ih };
+    return { dome: s <= 0 || m.spell === 'nebulus' ? 0 : m.spell === 'caveinimicum' ? 1 - ss(.45, .9, s) : m.spell === 'muffliato' ? .45 : 1, sprites: s > 0 && m.spell === 'nebulus' ? fog(st, t, 16, ss(.02, .35, s), .34, 1.0, [.74, .82, .96], .66) : [], blaze, lights: [L[1].k > 0 ? { x: L[1].x, y: L[1].y, z: 5, col: '205,226,255', pow: 2.8 * L[1].k } : null, L[0].k > 0 ? { x: L[0].x, y: L[0].y, z: 5, col: '205,226,255', pow: 2.4 * L[0].k } : null].filter(Boolean), L, ih };
   }, over(c, t, s, st, W, H, U, o) {
     add(c, () => { for (const p of o.L) { if (p.k <= 0) continue; const a = 1.45 + p.sw, l = .34 * o.ih; for (const [w, al] of [[.16, .11], [.08, .15]]) { const g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, l); g.addColorStop(0, `rgba(214,232,255,${al * 2.4 * p.k})`); g.addColorStop(1, 'rgba(190,216,255,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(p.x, p.y); c.arc(p.x, p.y, l, a - w, a + w); c.fill(); } glow(c, p.x, p.y, .075 * o.ih, '200,222,255', .75 * p.k); glow(c, p.x, p.y, .016 * o.ih, '255,255,255', p.k); } });
-    if (s > .02) {          // 땅에서 솟은 보호막: 가장자리로 갈수록 짙고, 땅에 가까울수록 옅다
-      const q = at(st, .44, .10), R = .60 * o.ih * ease(s * 3), k = ss(.02, .30, s), up = a => { const g = c.createLinearGradient(0, q.y - R, 0, q.y); g.addColorStop(0, `rgba(176,246,236,${a * k})`); g.addColorStop(.5, `rgba(176,246,236,${a * .62 * k})`); g.addColorStop(1, 'rgba(176,246,236,0)'); return g; };
+    if (s > .02 && o.dome > 0) {          // 땅에서 솟은 보호막: 가장자리로 갈수록 짙고, 땅에 가까울수록 옅다
+      const q = at(st, .44, .10), R = .60 * o.ih * ease(s * 3), k = ss(.02, .30, s) * o.dome, up = a => { const g = c.createLinearGradient(0, q.y - R, 0, q.y); g.addColorStop(0, `rgba(176,246,236,${a * k})`); g.addColorStop(.5, `rgba(176,246,236,${a * .62 * k})`); g.addColorStop(1, 'rgba(176,246,236,0)'); return g; };
       add(c, () => {
         for (const [w, a, d] of [[.22, .030, .885], [.12, .040, .935], [.055, .065, .970], [.022, .13, .988], [.0055, .62 + .10 * sin(t * 2.2), 1]]) { c.strokeStyle = up(a); c.lineWidth = w * o.ih; c.beginPath(); c.arc(q.x, q.y, R * d, Math.PI, Math.PI * 2); c.stroke(); }
         for (let i = 0; i < 4; i++) { const z = cos(t * .22 + i * Math.PI / 4); c.strokeStyle = up(.10 + .10 * Math.abs(z)); c.lineWidth = .004 * o.ih; c.beginPath(); c.ellipse(q.x, q.y, Math.max(1, R * Math.abs(z)), R, 0, Math.PI, Math.PI * 2); c.stroke(); }

@@ -130,7 +130,7 @@ vermiculus||Turns the target into a worm|The wand is pointed at the target|Which
 diminuendo||Makes people and things smaller|A wave that gets narrower towards the bottom|Which spell makes people or things smaller?||
 inflatus||Fills something with air like a balloon|A tall arch|Which spell fills something with air like a balloon?||
 colovaria||Changes the colour of something|A loose S joining the bottom left and the top right|Which spell changes the colour of something?|You want to turn your red cloak blue.|
-duro||Turns an object to stone|Shaped like the letter D|Which spell turns an object to stone?||
+duro||Turns an object to stone|Shaped like the letter D|Which spell turns an object to stone?||Thero
 spongify||Makes hard things soft|Three rounded humps with a long tail|Which spell makes hard things soft?|You have to jump off a high wall. You want to make the hard ground soft first.|
 geminio||Makes an exact copy of an object|The wand is flicked at the target|Which spell makes an exact copy of an object?|You want to take the real necklace and leave an identical fake in its place.|
 evanesco||Makes things vanish|A wave that gets wider towards the bottom|Which spell makes things vanish?|A potion has spilled. You need to make it vanish without a trace.|

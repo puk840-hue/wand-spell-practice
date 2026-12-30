@@ -155,7 +155,7 @@ export class Effects {
   // 시간을 흘리고 무대에 넘길 것을 돌려준다. 그리기(draw)보다 먼저 부른다
   step(W, H, dt, tip) {
     const e = this.now; if (!e) return null; const F = FX[e.id]; e.t += dt; if (e.t >= F.d) { this.now = null; e.onend?.(); return null; }
-    if (tip) e.last = tip; Object.assign(e, { W, H, u: Math.min(W, H), dt, k: e.t / F.d, tip: e.last || e.o }); return F.s(e);
+    if (tip) e.last = tip; Object.assign(e, { W, H, u: Math.min(W, H) * (F.near && (e.bare || e.aim) ? F.near : 1), dt, k: e.t / F.d, tip: e.last || e.o }); return F.s(e);
   }
   draw(ctx) { const e = this.now; if (!e || !e.u) return; e.ctx = ctx; ctx.save(); FX[e.id].f(e); ctx.restore(); }
 }
