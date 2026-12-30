@@ -24,7 +24,7 @@ export default {
     spells: 'Spells learned', missions: 'Missions solved', got: 'Learned', not: 'Not learned yet',
     how: { beg: 'Answer three questions about this spell to learn it.', mid: 'Cast it once in “On your own”, without the guide line, to learn it.', cam: 'Cast it once in “On your own”, without the guide line, to learn it.', adv: 'Cast it once in “On your own”, without the guide line, to learn it.' },
     count: n => `${n} / 3`, card: 'New spell learned', slot: 'Its card is now in your spell book.', skip: 'Skip',
-    next: 'Next spell', opened: y => `You have learned every Year ${y} spell. The Year ${y} missions are open.`, done: y => `Year ${y} spells complete`, enter: y => `Go to Year ${y} missions`, up: y => `Learn Year ${y} spells`,
+    next: 'Next spell', opened: y => `You have learned every Year ${y} spell. The Year ${y} missions are open.`, done: y => `Year ${y} spells complete`, enter: y => `Go to Year ${y} missions`, up: y => y ? `Learn Year ${y} spells` : 'Practise forbidden spells',
     locked: (y, n) => `Learn ${n} more Year ${y} ${n === 1 ? 'spell' : 'spells'} to open these.`, none: 'No missions are open yet', why: y => `Learn every Year ${y} spell and all the Year ${y} missions open at once. We will not tell you which spell solves which mission.`, go: 'Go and practise', left: 'Spells left',
     all: 'You have learned the spells of all seven years.', dark: 'You can practise this spell, but it never appears in a mission.',
   },
