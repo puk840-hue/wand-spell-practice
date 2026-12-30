@@ -1,5 +1,6 @@
 // 소리: 배경음악·효과음·주문 목소리를 따로 섞는다. 브라우저 규칙 때문에 화면을 한 번 누른 뒤부터 소리가 난다.
 import { store } from './store.js';
+import { lang } from './lang.js';
 
 const at = f => new URL(`../assets/sound/${f}.mp3`, import.meta.url).href;
 const LOOP = { theme: 85.282, study: 60.35, quest: 67.4 };          // 한 바퀴 길이(초). 파일 끝의 여운은 다음 바퀴와 겹친다
@@ -63,13 +64,14 @@ export async function ambience(name, vol = .5) {
 export const ambVol = v => { if (amb) glide(amb.g.gain, v, .8); };
 
 /* ---------- 주문 목소리 ---------- */
+export const file = (id, who) => `voice/${lang === 'en' ? 'en/' : ''}${id}_${who}`;          // 목소리 파일은 언어마다 따로 있다
 let mine = async () => null; export const setMine = f => { mine = f; };       // 녹음한 목소리를 찾아 주는 함수(record.js)
 export const talkingNow = () => !!talking;
 export function shut() { if (talking) { const t = talking; talking = null; try { t.s.stop(); } catch {} t.end(); } }
 // 주문을 말한다. 길이(초)를 돌려준다. 녹음이 없는 주문은 마법사 목소리로 대신한다
 // 남자 목소리가 없는 주문(주문책에만 있는 주문)은 여자 목소리로 말한다. who: 'wizard'면 녹음 대신 마법사 목소리만 쓴다
 export async function say(id, o = {}) {
-  unlock(); if (!ac) return 0; shut(); const who = o.who || mix.who, m = who === 'm' || (who === 'wizard' && mix.who === 'm'), b = (who === 'me' && await mine(id, ac)) || (m && await load(`voice/${id}_m`)) || await load(`voice/${id}_w`); if (!b) return 0;
+  unlock(); if (!ac) return 0; shut(); const who = o.who || mix.who, m = who === 'm' || (who === 'wizard' && mix.who === 'm'), b = (who === 'me' && await mine(id, ac)) || (m && await load(file(id, 'm'))) || await load(file(id, 'w')); if (!b) return 0;
   return speak(b, o);
 }
 export function speak(b, o = {}) {

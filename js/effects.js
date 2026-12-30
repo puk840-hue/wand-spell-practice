@@ -1,53 +1,12 @@
 // 주문이 발동했을 때의 효과. 빛줄기와 불티는 캔버스에 그리고, 물건과 불길, 방을 비추는 빛은 무대(stage3d)에 넘긴다.
-// e: { ctx, W, H, u(짧은 변), t(초), k(0~1), dt, tip(지금 지팡이 끝), o(시전 지점), g(목표 지점), p(입자), s(효과별 상태), bare(미션을 해결할 때: 장면을 가리는 소품은 빼고 빛만) }
-const TAU = Math.PI * 2, rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
-const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t;
-const ease = t => 1 - (1 - clamp(t)) ** 3, io = t => { t = clamp(t); return t * t * (3 - 2 * t); };
-const fade = (k, a = .1, b = .25) => Math.min(1, k / a, (1 - k) / b);
+// e: { ctx, W, H, u(짧은 변), t(초), k(0~1), dt, tip(지금 지팡이 끝), o(시전 지점), g(목표 지점), p(입자), s(효과별 상태), side(손의 반대편: -1이면 왼쪽),
+//      bare(미션을 해결할 때: 장면을 가리는 소품은 빼고 빛만), aim(미션에서 과녁을 향해 쓴 것) }
+import { TAU, rnd, clamp, mix, ease, io, fade, glow, spawn, burst, move, sparks, dots, beam, at, shape, lamp3, hit, shot, ring, picture } from './draw.js';
+import { MORE } from './effects2.js';
+export * from './draw.js';
 
-// 빛 번짐은 색마다 한 번만 그려 두고 크기를 바꿔 다시 쓴다(느린 컴퓨터에서도 끊기지 않도록)
-const lamps = {};
-function lamp(col) {
-  if (lamps[col]) return lamps[col];
-  const n = document.createElement('canvas'), R = 64; n.width = n.height = R * 2; const c = n.getContext('2d'), g = c.createRadialGradient(R, R, 0, R, R, R);
-  g.addColorStop(0, `rgba(${col},1)`); g.addColorStop(.35, `rgba(${col},.38)`); g.addColorStop(1, `rgba(${col},0)`); c.fillStyle = g; c.fillRect(0, 0, R * 2, R * 2);
-  return lamps[col] = n;
-}
-export function glow(c, x, y, r, col, a = 1) {
-  if (r <= 0 || a <= 0) return;
-  const old = c.globalAlpha; c.globalAlpha = old * Math.min(1, a); c.drawImage(lamp(col), x - r, y - r, r * 2, r * 2); c.globalAlpha = old;
-}
-function spawn(e, n, f) { e.acc = (e.acc || 0) + n * e.dt; while (e.acc >= 1) { e.acc--; e.p.push({ a: 0, ...f() }); } }
-function burst(e, key, n, f) { if (e.s[key]) return; e.s[key] = 1; for (let i = 0; i < n; i++) e.p.push({ a: 0, ...f(i) }); }
-function move(e, g = 0, drag = 0) {
-  for (const q of e.p) { q.a += e.dt; q.vy += g * e.u * e.dt; const d = Math.exp(-drag * e.dt); q.vx *= d; q.vy *= d; q.x += q.vx * e.dt; q.y += q.vy * e.dt; }
-  e.p = e.p.filter(q => q.a < q.l);
-}
-const sparks = (e, x, y, sp, cols, l = 1) => () => { const a = rnd(TAU), v = rnd(.2, 1) * sp * e.u; return { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: rnd(.5, 1) * l, r: rnd(.006, .016) * e.u, c: cols[Math.floor(rnd(cols.length))] }; };
-function dots(e, a = 1) { const c = e.ctx; c.globalCompositeOperation = 'lighter'; for (const q of e.p) glow(c, q.x, q.y, q.r * 3, q.c, (1 - q.a / q.l) * a); }
-function beam(e, k, col, core = '255,255,255') {
-  const c = e.ctx, { o, g, u } = e, h = ease(k * 1.4), x = mix(o.x, g.x, h), y = mix(o.y, g.y, h), b = clamp((k - .55) * 2.4), sx = mix(o.x, g.x, b), sy = mix(o.y, g.y, b);
-  c.globalCompositeOperation = 'lighter'; c.lineCap = 'round'; c.lineJoin = 'round';
-  const n = 14, j = .018 * u; for (const [w, cl, a] of [[.05, col, .25], [.022, col, .8], [.008, core, 1]]) {
-    c.strokeStyle = `rgba(${cl},${a})`; c.lineWidth = w * u; c.beginPath();
-    for (let i = 0; i <= n; i++) { const t = i / n, m = Math.sin(t * Math.PI) * j; c[i ? 'lineTo' : 'moveTo'](mix(sx, x, t) + rnd(-m, m), mix(sy, y, t) + rnd(-m, m)); } c.stroke();
-  }
-  glow(c, x, y, .16 * u, col, .9);
-}
-const at = (c, x, y, s, r, f) => { c.save(); c.translate(x, y); c.rotate(r); c.scale(s, s); f(c); c.restore(); };
-const shape = (c, d, fill, stroke, w) => { const p = new Path2D(d); if (fill) { c.fillStyle = fill; c.fill(p); } if (stroke) { c.strokeStyle = stroke; c.lineWidth = w; c.lineCap = c.lineJoin = 'round'; c.stroke(p); } };
-const lamp3 = (x, y, col, pow, z = 1.5) => ({ x, y, z, col, pow });          // 방을 실제로 비추는 빛
-const hit = (t, t0, k) => t > t0 ? Math.exp(-(t - t0) * k) : 0;             // 부딪히는 순간 번쩍이고 사그라지는 빛
-const shot = (e, d) => { const h = ease(clamp(e.t / d) * 1.4); return { x: mix(e.o.x, e.g.x, h), y: mix(e.o.y, e.g.y, h) }; };
-const ring = (c, x, y, r, w, col, wob = 0, n = 9, ph = 0, sq = 1) => { if (r <= 0) return; c.strokeStyle = col; c.lineWidth = w; c.beginPath(); for (let i = 0; i <= 90; i++) { const a = i / 90 * TAU, q = r * (1 + wob * Math.sin(a * n + ph)); c[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * q, y + Math.sin(a) * q * sq); } c.stroke(); };
-// 조각내어 그릴 때 쓰는 그림
-const pics = {};
-export function picture(name) {
-  if (!(name in pics)) { pics[name] = null; const u = f => new URL(`../assets/rooms/${f}`, import.meta.url).href; fetch(u('sprites.json')).then(r => r.json()).then(j => { const i = new Image(); i.onload = () => { pics[name] = { i, ...j[name] }; }; i.src = u(`sp_${name}.webp`); }).catch(() => {}); }
-  return pics[name];
-}
-
-// f: 캔버스에 그리는 부분, s: 무대에 넘기는 부분 { lights, sprites, blaze, ex(방의 밝기), tip(지팡이 끝 빛) }
+// f: 캔버스에 그리는 부분, s: 무대에 넘기는 부분 { lights, sprites, blaze, ex(방의 밝기), tip(지팡이 끝 빛), cam(시점: 확대, 가로, 세로) }
+// pics: 미리 받아 둘 그림, cut: 조각내어 그릴 그림, to: 연습할 때 효과가 향할 자리
 const FX = {
   // 주문책에만 있는 주문: 지팡이 끝에서 갈래 색의 빛이 터져 한 바퀴 돌며 흩어진다
   spark: { d: 2.3, f(e) {
@@ -81,13 +40,13 @@ const FX = {
     c.lineCap = 'round'; for (let i = 0; i < 14; i++) { const z = i * TAU / 14 + t * .25, l = (.11 + .06 * Math.sin(t * 5 + i * 2)) * u * a, g = c.createLinearGradient(tip.x, tip.y, tip.x + Math.cos(z) * l, tip.y + Math.sin(z) * l); g.addColorStop(0, `rgba(255,248,222,${.55 * a})`); g.addColorStop(1, 'rgba(255,240,200,0)'); c.strokeStyle = g; c.lineWidth = .0045 * u; c.beginPath(); c.moveTo(tip.x + Math.cos(z) * .02 * u, tip.y + Math.sin(z) * .02 * u); c.lineTo(tip.x + Math.cos(z) * l, tip.y + Math.sin(z) * l); c.stroke(); }
     spawn(e, 14, () => ({ x: tip.x + rnd(-.3, .3) * u, y: tip.y + rnd(-.3, .3) * u, vx: rnd(-.03, .03) * u, vy: -.05 * u, l: 1.6, r: .0035 * u, c: '255,240,200' })); move(e); dots(e, a);
   }, s(e) { const a = fade(e.k, .1, .16), f = 1 + .05 * Math.sin(e.t * 17) + .04 * Math.sin(e.t * 29); return { ex: 1 - .45 * a, tip: { col: '255,236,196', pow: .5 + 7.5 * a * f, z: 1.1 } }; } },
-  expelliarmus: { d: 3, f(e) {
+  expelliarmus: { d: 3, pics: ['wand'], f(e) {
     const { ctx: c, u, t, g, k } = e, h = t - .4; if (t < .75) beam(e, t / .75, '255,95,50');
     if (h > 0) { burst(e, 'b', 75, sparks(e, g.x, g.y, 1., ['255,120,60', '255,200,120', '255,240,210'], 1)); c.globalCompositeOperation = 'lighter'; glow(c, g.x, g.y, .42 * u, '255,150,80', .7 * hit(t, .4, 4)); const p = this.fly(e); if (h < 1.6 && !e.bare) spawn(e, 60, () => ({ x: p.x, y: p.y, vx: rnd(-.05, .05) * u, vy: rnd(-.05, .05) * u, l: .7, r: .006 * u, c: '255,170,90' })); }
     move(e, .3, 1); dots(e, fade(k, .01, .15));
   }, fly(e) { const h = Math.max(0, e.t - .4); return { x: e.g.x + h * .17 * e.W, y: e.g.y - h * 1.15 * e.u + h * h * .72 * e.u, r: h > 0 ? h * 13 - 1.1 : -1.1 }; },
   s(e) { const p = this.fly(e), q = shot(e, .75), t = e.t; return { lights: [t < .42 ? lamp3(q.x, q.y, '255,95,50', 3) : lamp3(e.g.x, e.g.y, '255,120,60', 8 * hit(t, .4, 3))], sprites: e.bare ? [] : [{ name: 'wand', x: p.x, y: p.y, h: .46 * e.u, rot: -p.r, a: fade(e.k, .02, .15), lum: .8, lit: .5 }] }; } },
-  wingardium: { d: 5, at(e) { const { W, H, u, t, tip, g } = e; return e.bare ? { x: g.x, y: g.y } : { x: mix(W * .5, tip.x, .3 * io(t / 2)) + Math.sin(t * 1.5) * .06 * u, y: mix(H * .95, H * .36, io(t / 3)) + Math.sin(t * 2.1) * .02 * u }; }, f(e) {
+  wingardium: { d: 5, pics: ['feather'], at(e) { const { W, H, u, t, tip, g } = e; return e.bare ? { x: g.x, y: g.y } : { x: mix(W * .5, tip.x, .3 * io(t / 2)) + Math.sin(t * 1.5) * .06 * u, y: mix(H * .95, H * .36, io(t / 3)) + Math.sin(t * 2.1) * .02 * u }; }, f(e) {
     const { ctx: c, u, t, k } = e, { x, y } = this.at(e); c.globalCompositeOperation = 'lighter'; glow(c, x, y, .30 * u, '255,226,150', .22 * fade(k));
     spawn(e, 46, () => ({ x: x + rnd(-.13, .13) * u, y: y + .2 * u, vx: rnd(-.03, .03) * u, vy: rnd(-.24, -.06) * u, l: 1.4, r: rnd(.003, .007) * u, c: rnd() < .6 ? '255,226,150' : '255,255,255' })); for (let i = 0; i < 2; i++) { c.strokeStyle = `rgba(255,232,170,${.16 * fade(k)})`; c.lineWidth = .006 * u; c.beginPath(); for (let j = 0; j <= 40; j++) { const q = j / 40, a = q * 9 + t * 3 + i * Math.PI; c[j ? 'lineTo' : 'moveTo'](x + Math.cos(a) * .13 * u * (1 - q * .5), y + (.24 - q * .42) * u); } c.stroke(); } move(e); dots(e, fade(k));
   }, s(e) { const p = this.at(e), a = fade(e.k); return { lights: [lamp3(p.x, p.y + .08 * e.u, '255,222,150', 1.8 * a)], sprites: e.bare ? [] : [{ name: 'feather', x: p.x, y: p.y, h: .46 * e.u, rot: Math.sin(e.t * 1.5) * .24 - .35, a: fade(e.k, .06, .15), lum: .8, lit: .45 }] }; } },
@@ -116,21 +75,21 @@ const FX = {
     if (on >= 1) { const a = (1 - off) * clamp((t - .4) * 2); for (let i = 0; i < 5; i++) glow(c, g.x + Math.sin(t * 9 + i * 2.1) * .07 * u, g.y + Math.cos(t * 7 + i * 1.7) * .04 * u, (.13 + .03 * Math.sin(t * 13 + i)) * u, '206,228,240', .15 * a); }      // 부서진 물보라
     c.globalCompositeOperation = 'lighter'; glow(c, tip.x, tip.y, .07 * u, '150,215,255', .45 * fade(k));
   }, s(e) { const a = fade(e.k, .08, .3); return { lights: [lamp3(mix(e.tip.x, e.g.x, .5), mix(e.tip.y, e.g.y, .5), '130,200,255', 1.6 * a)] }; } },
-  arresto: { d: 4.4, f(e) {
+  arresto: { d: 4.4, pics: ['feather', 'goblet'], f(e) {
     const { ctx: c, W, H, u, t } = e; c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 4; i++) { const z = (t - .7 - i * .28) / 1.9; if (z > 0 && z < 1) ring(c, W / 2, H / 2, z * .8 * u, .012 * u * (1 - z), `rgba(190,240,220,${(1 - z) * .65})`, .006, 12, t * 2, .78); }
     if (t > .7) { const a = clamp((t - .7) * 3) * clamp((4.2 - t) / .8); for (let i = 0; i < 48; i++) { const z = i * 2.399, r = (.12 + .60 * ((i * .618) % 1)) * u, x = W / 2 + Math.cos(z + t * .05) * r, y = H / 2 + Math.sin(z + t * .05) * r * .8; glow(c, x, y, .008 * u, '205,250,230', a * (.35 + .35 * Math.sin(t * 2 + i))); } }     // 멈춘 듯 떠 있는 먼지
   }, s(e) {
     const { W, H, u, t, k } = e; if (!e.s.i) e.s.i = Array.from({ length: 9 }, (_, i) => ({ x: (i + .5) / 9 * W + rnd(-.04, .04) * W, y: -rnd(.05, .9) * H, r: rnd(TAU), w: rnd(-4, 4), z: i % 2, h: rnd(.85, 1.2) })); const sp = t < .75 ? 1 : Math.max(.025, Math.exp(-(t - .75) * 3.6)), a = fade(k, .02, .15); if (!e.bare) for (const q of e.s.i) { q.y += sp * 1.25 * H * e.dt; q.r += q.w * sp * e.dt; }
     return { lights: [lamp3(W / 2, H / 2, '175,240,212', 2.2 * clamp((t - .7) * 2) * a)], sprites: e.bare ? [] : e.s.i.map(q => ({ name: q.z ? 'feather' : 'goblet', x: q.x, y: q.y, h: (q.z ? .24 : .19) * u * q.h, rot: q.r, a, lum: .7, lit: .5 })) };
   } },
-  alohomora: { d: 3.6, f(e) {
+  alohomora: { d: 3.6, pics: ['shackle', 'padlock'], f(e) {
     const { ctx: c, u, t, g } = e; c.globalCompositeOperation = 'lighter'; if (t < .8) { glow(c, g.x, g.y + .05 * u, .10 * u, '255,226,140', t); return; }
     burst(e, 'b', 80, sparks(e, g.x, g.y - .05 * u, .8, ['255,215,110', '255,245,200'], 1.5)); glow(c, g.x, g.y, .5 * u, '255,210,110', .45 * clamp(1 - (t - .8) / 1.4)); move(e, .6, 1.2); dots(e);
   }, s(e) {
     const { u, t, g, k } = e, op = ease((t - .8) * 1.8), j = t < .8 ? Math.sin(t * 60) * .006 * u : 0, a = fade(k, .06, .18), h = .95 * u, w = h * .75, base = { full: 1, h, a, lum: .75, lit: .45 };
     return { lights: [lamp3(g.x, g.y, '255,214,120', 1 + 6 * hit(t, .8, 1.7))], sprites: e.bare ? [] : [{ ...base, name: 'shackle', x: g.x + j - w * .1755, y: g.y - h * .04 - op * .045 * u, piv: [.3245, .54], rot: op * .42 }, { ...base, name: 'padlock', x: g.x + j, y: g.y, piv: [.5, .5] }] };
   } },
-  locomotor: { d: 4.6, f(e) {
+  locomotor: { d: 4.6, pics: ['chest'], f(e) {
     const { ctx: c, u, t, k, tip } = e, q = e.s.at; if (!q) return; c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 3; i++) { c.strokeStyle = `rgba(206,170,255,${.22 * fade(k)})`; c.lineWidth = (.010 - i * .003) * u; c.beginPath(); for (let j = 0; j <= 20; j++) { const z = j / 20, s = Math.sin(z * Math.PI) * .03 * u * Math.sin(t * 6 + z * 9 + i * 2); c[j ? 'lineTo' : 'moveTo'](mix(tip.x, q.x, z) + s, mix(tip.y, q.y - .1 * u, z) + s); } c.stroke(); }
     spawn(e, 50, () => ({ x: q.x + rnd(-.18, .18) * u, y: q.y + .13 * u, vx: rnd(-.05, .05) * u, vy: rnd(.02, .14) * u, l: .9, r: rnd(.003, .008) * u, c: '205,165,255' })); move(e); dots(e, fade(k, .05, .15));
   }, s(e) {
@@ -149,7 +108,7 @@ const FX = {
     if (m > .01) for (let i = 0; i < 7; i++) { const q = (t * .9 + i / 7) % 1, r = (.06 + q * .62) * u * mix(.25, 1, m); ring(c, g.x, g.y, r, .011 * u * (1 - q) * m, `rgba(220,225,255,${.75 * (1 - q) * m * a})`, .035 * m, 13, t * 24 + i, .92); }      // 퍼지던 소리가 한 점으로 움츠러든다
     const z = ease((t - .5) / 1.1); if (z > 0) { const r = mix(.75, .30, z) * u, q = c.createRadialGradient(g.x, g.y, r * .5, g.x, g.y, r); q.addColorStop(0, 'rgba(120,140,220,0)'); q.addColorStop(.9, `rgba(170,185,255,${.26 * a * z})`); q.addColorStop(.98, `rgba(235,240,255,${.7 * a * z})`); q.addColorStop(1, 'rgba(200,210,255,0)'); c.fillStyle = q; c.beginPath(); c.arc(g.x, g.y, r, 0, TAU); c.fill(); if (t > 1.6) { burst(e, 'b', 34, sparks(e, g.x, g.y, .45, ['215,225,255', '255,255,255'], 1.1)); glow(c, g.x, g.y, .3 * u, '190,205,255', .6 * hit(t, 1.6, 4)); } } move(e, .08, 1.6); dots(e, a);
   }, s(e) { const a = fade(e.k, .05, .2), z = clamp((e.t - .4) / 1.2); return { ex: 1 - .30 * z * a, lights: [lamp3(e.g.x, e.g.y, '180,195,255', 1.2 * a + 5 * hit(e.t, 1.6, 4))] }; } },
-  reparo: { d: 4, f(e) {
+  reparo: { d: 4, pics: ['vase'], cut: 'vase', f(e) {
     const { ctx: c, u, t, k, g } = e, z = io((t - .5) / 1.7), P = picture('vase'), n = 11, h = .52 * u; e.s.v ||= Array.from({ length: n }, (_, i) => ({ dx: Math.cos(i * 2.4) * rnd(.22, .46), dy: Math.sin(i * 2.4) * rnd(.16, .36), r: rnd(-3, 3), a: (i + rnd(-.28, .28)) * TAU / n }));
     if (!e.bare && P) {
       const w = h * P.px[0] / P.px[1], cx = 0, cy = .10 * h; c.globalAlpha = fade(k, .05, .18);
@@ -160,7 +119,7 @@ const FX = {
     c.globalCompositeOperation = 'lighter'; if (z > 0 && z < 1) for (let i = 0; i < 3; i++) { const y = g.y + Math.sin(t * 6 + i * 2.1) * .22 * u, x = g.x + Math.cos(t * 6 + i * 2.1) * .28 * u; glow(c, x, y, .05 * u, '150,255,215', .9); spawn(e, 40, () => ({ x, y, vx: 0, vy: 0, l: .6, r: .006 * u, c: '150,255,215' })); }
     if (z >= 1) { burst(e, 'b', 46, sparks(e, g.x, g.y, .6, ['150,255,215', '255,255,255'], 1.1)); glow(c, g.x, g.y, .45 * u, '150,255,215', .4 * clamp(1 - (t - 2.2) / .8)); } move(e, 0, 1.4); dots(e);
   }, s(e) { const z = io((e.t - .5) / 1.7); return { lights: [lamp3(e.g.x, e.g.y, '150,255,215', 1.8 * z * fade(e.k) + 5 * hit(e.t, 2.2, 3))] }; } },
-  riddikulus: { d: 4.8, f(e) {
+  riddikulus: { d: 4.8, pics: ['funny'], f(e) {
     const { ctx: c, u, t, k, g } = e, pop = t - 1;
     if (pop < 0) { if (e.bare) { c.globalCompositeOperation = 'lighter'; glow(c, g.x, g.y, .4 * u * t, '255,190,225', .5); return; }
       for (let i = 0; i < 22; i++) { const a = i * 2.4, r = (.05 + .17 * ((i * .618) % 1)) * u, x = g.x + Math.cos(a + t * .9) * r * .8, y = g.y + Math.sin(a + t * .9) * r * 1.25 - .03 * u; glow(c, x, y, (.13 + .04 * Math.sin(t * 5 + i)) * u, '6,7,11', .62 * clamp(t * 4)); } c.globalCompositeOperation = 'lighter'; for (const d of [-1, 1]) { glow(c, g.x + d * .045 * u, g.y - .07 * u, .045 * u, '255,50,30', .9); glow(c, g.x + d * .045 * u, g.y - .07 * u, .014 * u, '255,220,180', 1); } return; }       // 겁을 주는 검은 연기 덩어리
@@ -174,17 +133,21 @@ const FX = {
     const q = (t - 1.6) / 1.2; if (q > 0 && q < 1) { for (const m of [1, .72, .45]) ring(c, x, y, ease(q) * .85 * u * m, .016 * u * (1 - q) * m, `rgba(240,248,255,${1 - q})`, .006, 9, t * 4); glow(c, x, y, .55 * u, '235,245,255', .75 * (1 - q)); }
     if (t > 1.6) burst(e, 'b', 80, sparks(e, x, y, .8, ['235,245,255', '180,205,230'], 1.5)); move(e, .15, 1.6); dots(e);
   }, s(e) { const { W, H, t, k } = e; return { ex: 1 - .35 * clamp(t / 1.6) * fade(k, .01, .3), lights: [lamp3(W / 2, H / 2, '235,240,255', 1.2 * clamp(t / 1.6) * fade(k, .01, .3) + 10 * hit(t, 1.6, 3))] }; } },
-  patronum: { d: 6.2, at(e) { const z = (e.t - .8) / 4.6; return z > 0 && { x: mix(-.3, 1.3, z) * e.W, y: e.H * .52 }; }, f(e) {
+  patronum: { d: 6.2, pics: ['stag'], at(e) { const z = (e.t - .8) / 4.6; return z > 0 && { x: mix(-.3, 1.3, z) * e.W, y: e.H * .52 }; }, f(e) {
     const { ctx: c, u, t, k, tip } = e, a = fade(k, .05, .14), p = this.at(e); c.globalCompositeOperation = 'lighter';
     if (t < 1.4) { glow(c, tip.x, tip.y, .5 * u * ease(t), '190,225,255', .6); spawn(e, 120, () => ({ x: tip.x, y: tip.y, vx: rnd(-.4, .4) * u, vy: rnd(-.4, .4) * u, l: 1.2, r: rnd(.006, .018) * u, c: '185,222,255' })); }
     if (p) { spawn(e, 170, () => ({ x: p.x - rnd(-.18, .34) * u, y: p.y + rnd(-.10, .30) * u, vx: rnd(-.14, .02) * u, vy: rnd(-.06, .05) * u, l: rnd(.8, 2), r: rnd(.006, .022) * u, c: '165,212,255' })); glow(c, p.x, p.y, .70 * u, '150,205,255', .30 * a); glow(c, p.x + .16 * u, p.y - .18 * u, .26 * u, '215,235,255', .22 * a); }
     move(e, 0, .8); dots(e, .42 * a);
   }, s(e) { const { u, t, k } = e, a = fade(k, .05, .14), p = this.at(e); return { ex: 1 - .42 * a, tip: { col: '190,220,255', pow: .5 + 4 * clamp(t) * clamp((2.2 - t) / 1.2) }, lights: p ? [lamp3(p.x, p.y, '165,205,255', 7 * a, 1.7)] : [], sprites: p ? [{ name: 'stag', x: p.x, y: p.y, h: .86 * u, f: t * 11, loop: 1, a, lum: 1.45, lit: 0, tint: [.86, .96, 1.12], rot: Math.sin(t * 4.3) * .03 }] : [] }; } },
+  ...MORE,
 };
 
 export class Effects {
-  constructor() { this.now = null; }
-  play(id, o, g, onend, bare, col) { this.now = { id, bare, col, o: { ...o }, g: { ...g }, t: 0, dt: 0, k: 0, p: [], s: {}, onend }; if (id === 'reparo') picture('vase'); return FX[id].d; }
+  constructor() { this.now = null; this.side = -1; }
+  play(id, o, g, onend, bare, col, aim) { const side = this.side; this.now = { id, bare, aim, col, side, o: { ...o }, g: { ...g }, t: 0, dt: 0, k: 0, p: [], s: {}, onend }; return FX[id].d; }
+  has(id) { return id !== 'spark' && Object.hasOwn(FX, id); }          // 이 주문만의 효과가 있는지. 없으면 어느 주문에나 쓰는 spark를 쓴다
+  fetch(id, stage) { const F = FX[id]; if (!F) return; for (const n of F.pics || []) stage?.sprite(n); if (F.cut) picture(F.cut); }          // 쓸 그림을 미리 받는다
+  to(id, W, H) { return FX[id]?.to?.(W, H, Math.min(W, H), this.side); }
   stop() { this.now = null; }
   // 시간을 흘리고 무대에 넘길 것을 돌려준다. 그리기(draw)보다 먼저 부른다
   step(W, H, dt, tip) {
@@ -193,4 +156,3 @@ export class Effects {
   }
   draw(ctx) { const e = this.now; if (!e || !e.u) return; e.ctx = ctx; ctx.save(); FX[e.id].f(e); ctx.restore(); }
 }
-export { shape, at, clamp, mix, ease, io, rnd };

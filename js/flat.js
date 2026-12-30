@@ -1,6 +1,8 @@
 // 3D를 쓸 수 없는 기기를 위한 평면 무대. stage3d.js와 같은 함수를 갖추고, 미리 그려 둔 그림만 겹쳐 보여 준다
 import { glow, clamp } from './effects.js';
 import { get } from './wand.js';
+import { art } from './lang.js';
+const FRESH = { cache: 'no-cache' };          // 그림의 치수는 늘 새것으로 받는다
 const src = f => new URL(`../assets/${f}`, import.meta.url).href, img = f => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(f)); i.src = src(f); });
 // 문이 있는 방: 문 안쪽 그림과 닫힌 문짝을 가림판 모양대로 오려 둔다
 function leaves(L, mask) {
@@ -25,17 +27,17 @@ function flame(c, f, t) {
 }
 export class Flat {
   constructor(cv) { this.cv = cv; this.c = cv.getContext('2d'); this.rooms = {}; this.sprites = {}; this.now = null; this.zoom = 1; this.focus = [.5, .5]; this.t = 0; this.seen = 0; }
-  async load() { [this.meta, this.hand] = await Promise.all([fetch(src('rooms/sprites.json')).then(r => r.json()), img('arm2d.webp').catch(() => null)]); return this; }
+  async load() { [this.meta, this.hand] = await Promise.all([fetch(src('rooms/sprites.json'), FRESH).then(r => r.json()), img('arm2d.webp').catch(() => null)]); return this; }
   size(W, H) { this.W = W; this.H = H; this.U = Math.min(W, H); const d = Math.min(1.5, devicePixelRatio || 1); this.cv.width = Math.round(W * d); this.cv.height = Math.round(H * d); this.c.setTransform(d, 0, 0, d, 0, 0); }
-  room(name) { return this.rooms[name] ||= (async () => { const j = await (await fetch(src(`rooms/${name}.json`))).json(); const L = await Promise.all(j.sets.map(s => img(`rooms/${name}_${s}.webp`))); return { name, ...j, L, K: {}, leaf: j.door ? leaves(L, await img(`rooms/${name}_d.webp`)) : null }; })(); }
-  async clip(name) { const r = await this.room(name); for (const k of Object.keys(r.clips || {})) r.K[k] ||= await img(`rooms/${name}_${k}.webp`); return r; }
+  room(name) { return this.rooms[name] ||= (async () => { const j = await (await fetch(src(`rooms/${name}.json`), FRESH)).json(); const L = await Promise.all(j.sets.map(s => img(`rooms/${name}_${s}.webp`))); return { name, ...j, L, K: {}, leaf: j.door ? leaves(L, await img(`rooms/${name}_d.webp`)) : null }; })(); }
+  async clip(name) { const r = await this.room(name); for (const k of Object.keys(r.clips || {})) { const f = art(`${name}_${k}`); if (r.K[k]?.name !== f) { r.K[k] = await img(`rooms/${f}.webp`); r.K[k].name = f; } } return r; }
   sprite(name) { return this.sprites[name] ||= img(`rooms/sp_${name}.webp`).then(t => this.sprites[name].got = { ...this.meta[name], t }).catch(() => null); }
   async enter(name) { this.want = name; const r = await this.clip(name); if (this.want === name && this.now !== r) { this.now = r; this.seen = 0; } }
   cover() { const a = this.now?.aspect || 1.6, k = this.W / this.H, z = 1 / this.zoom; return k > a ? [z, a / k * z] : [k / a * z, z]; }
   pic(u, v) { const [cx, cy] = this.cover(), k = 1 - 1 / this.zoom; return { x: ((u - .5 - (this.focus[0] - .5) * k) / cx + .5) * this.W, y: (.5 - (v - .5 - (this.focus[1] - .5) * k) / cy) * this.H }; }
   put(p) {
     const s = this.sprites[p.name]?.got, c = this.c; if (!s) { this.sprite(p.name); return; } const n = s.n, f = Math.floor(p.loop ? ((p.f % n) + n) % n : clamp(p.f || 0, 0, n - 1)), [w, h] = s.px, k = p.h / (p.full ? s.full[1] : h); let [a, b] = p.piv || [.5, .5];
-    if (p.full) { a = (a * s.full[0] - s.at[0]) / w; b = 1 - ((1 - b) * s.full[1] - s.at[1]) / h; } const X = p.stretch || w * k, Y = h * k; c.save(); c.globalAlpha = (p.a ?? 1) * this.seen * (1 - (p.mist || 0) * .6) * (1 - (p.melt || 0)); c.translate(p.x, p.y); c.rotate(-(p.rot || 0)); if (p.flip) c.scale(-1, 1); c.drawImage(s.t, (f % s.grid[0]) * w, Math.floor(f / s.grid[0]) * h, w, h, -a * X, -(1 - b) * Y, X, Y); c.restore();
+    if (p.full) { a = (a * s.full[0] - s.at[0]) / w; b = 1 - ((1 - b) * s.full[1] - s.at[1]) / h; } const X = p.stretch || w * k, Y = h * k; c.save(); c.globalAlpha = (p.a ?? 1) * this.seen * (1 - (p.mist || 0) * .6) * (1 - (p.melt || 0)); const dim = p.tint ? ((p.tint[0] + p.tint[1] + p.tint[2]) / 3) ** .45 : 1; if (dim < .97) c.filter = `brightness(${dim.toFixed(2)})`; c.translate(p.x, p.y); c.rotate(-(p.rot || 0)); if (p.flip) c.scale(-1, 1); c.drawImage(s.t, (f % s.grid[0]) * w, Math.floor(f / s.grid[0]) * h, w, h, -a * X, -(1 - b) * Y, X, Y); c.restore();
   }
   frame(o, dt) {
     const { c, W, H, U } = this, r = this.now; this.t += dt; this.seen = Math.min(1, this.seen + dt * 1.6); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.fillStyle = '#080503'; c.fillRect(0, 0, W, H); if (!r) return;
@@ -52,9 +54,9 @@ export class Flat {
   }
   // 손잡이가 아래로 가게 세운 지팡이. (x, y)는 가운데
   wand(c, w, x, y, L, rot) {
-    const [, a, b, d] = get(w, 'wood'), [, m1, m2, m3] = get(w, 'metal'); c.save(); c.translate(x, y); c.rotate(-rot); const g = c.createLinearGradient(-L * .02, 0, L * .02, 0); g.addColorStop(0, d); g.addColorStop(.35, a); g.addColorStop(1, d);
+    const [a, b, d] = get(w, 'wood'), [m1, m2, m3] = get(w, 'metal'); c.save(); c.translate(x, y); c.rotate(-rot); const g = c.createLinearGradient(-L * .02, 0, L * .02, 0); g.addColorStop(0, d); g.addColorStop(.35, a); g.addColorStop(1, d);
     c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = L * .02; c.shadowOffsetY = L * .012; c.fillStyle = g; c.beginPath(); c.moveTo(-L * .006, -L / 2); c.lineTo(L * .006, -L / 2); c.lineTo(L * .016, L * .14); c.lineTo(L * .021, L / 2); c.lineTo(-L * .021, L / 2); c.lineTo(-L * .016, L * .14); c.closePath(); c.fill(); c.shadowColor = 'transparent';
-    const n = c.createLinearGradient(-L * .026, 0, L * .026, 0); n.addColorStop(0, m3); n.addColorStop(.4, m1); n.addColorStop(.7, m2); n.addColorStop(1, m3); c.fillStyle = n; if (w.grip !== 'plain') for (const z of [.13, .47]) c.fillRect(-L * .025, L * z, L * .05, L * .022); if (w.grip === 'orb') glow(c, 0, L * .52, L * .04, get(w, 'glow')[1], 1); c.strokeStyle = b; c.restore();
+    const n = c.createLinearGradient(-L * .026, 0, L * .026, 0); n.addColorStop(0, m3); n.addColorStop(.4, m1); n.addColorStop(.7, m2); n.addColorStop(1, m3); c.fillStyle = n; if (w.grip !== 'plain') for (const z of [.13, .47]) c.fillRect(-L * .025, L * z, L * .05, L * .022); if (w.grip === 'orb') glow(c, 0, L * .52, L * .04, get(w, 'glow')[0], 1); c.strokeStyle = b; c.restore();
   }
   thumb(w, X = 300, Y = 120) { const n = document.createElement('canvas'); n.width = X * 2; n.height = Y * 2; const c = n.getContext('2d'), g = c.createRadialGradient(X * .7, Y * .5, 10, X, Y, X * 1.2); g.addColorStop(0, '#8d1c30'); g.addColorStop(1, '#3f0a14'); c.fillStyle = g; c.fillRect(0, 0, X * 2, Y * 2); this.wand(c, w, X, Y, X * 1.72, Math.PI / 2 - .12); return n.toDataURL('image/webp', .86); }
 }

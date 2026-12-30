@@ -1,15 +1,17 @@
 // 내 목소리로 주문 녹음하기. 녹음은 이 기기(IndexedDB)에만 저장한다.
 import { context, setMine, duck } from './audio.js';
+import { lang } from './lang.js';
 
 const DB = 'spell-practice', T = 'voice', RATE = 32000, MAX = 5000;
 let dbp = null, cache = {}; export const have = new Set();
+// 같은 주문도 언어마다 따로 녹음한다. 한국어 녹음의 이름은 예전 그대로 둔다
+const key = id => lang === 'ko' ? id : `${lang}:${id}`; export const got = id => have.has(key(id));
 const db = () => dbp ||= new Promise((ok, no) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(T); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 const run = (mode, f) => db().then(d => new Promise((ok, no) => { const t = d.transaction(T, mode), q = f(t.objectStore(T)); t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => no(t.error); }));
 export async function list() { try { for (const k of await run('readonly', s => s.getAllKeys())) have.add(k); } catch {} return have; }
-export async function remove(id) { delete cache[id]; have.delete(id); try { await run('readwrite', s => s.delete(id)); } catch {} }
 export async function clear() { cache = {}; have.clear(); try { await run('readwrite', s => s.clear()); } catch {} }
 export async function mine(id, ac) {
-  if (cache[id]) return cache[id]; if (!have.has(id)) return null;
+  id = key(id); if (cache[id]) return cache[id]; if (!have.has(id)) return null;
   try { const r = await run('readonly', s => s.get(id)); if (!r) return null; const p = new Int16Array(r.pcm), b = ac.createBuffer(1, p.length, r.rate), x = b.getChannelData(0); for (let i = 0; i < p.length; i++) x[i] = p[i] / 32767; return cache[id] = b; } catch { return null; }
 }
 setMine(mine);
@@ -27,8 +29,8 @@ let live = null; export const recording = () => live?.id || null;
 export function stop() { live?.finish(); }
 export function cancel() { if (live) { live.drop = true; live.finish(); } }
 // 녹음한다. onlevel(0~1)로 소리 크기를 알려 주고, 말이 끝나면 스스로 멈춘다
-export async function record(id, onlevel) {
-  if (live) cancel(); if (!navigator.mediaDevices?.getUserMedia) throw { name: 'Insecure' };
+export async function record(spell, onlevel) {
+  const id = key(spell); if (live) cancel(); if (!navigator.mediaDevices?.getUserMedia) throw { name: 'Insecure' };
   const st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }), ac = context(); duck('rec', .0);
   const src = ac.createMediaStreamSource(st), an = ac.createAnalyser(); an.fftSize = 1024; src.connect(an); const chunks = [], mr = window.MediaRecorder ? new MediaRecorder(st) : null; if (!mr) { st.getTracks().forEach(t => t.stop()); duck('rec'); throw { name: 'NoRecorder' }; }
   const buf = new Float32Array(1024), t0 = performance.now(); let heard = 0, quiet = 0, top = .02, raf = 0;

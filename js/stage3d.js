@@ -2,6 +2,7 @@
 // 지팡이 불빛과 주문 빛이 방 안의 물건을 실제로 비추고 그림자를 만든다.
 import * as T from '../vendor/three.js';
 import { Arm, texture, LEN } from './arm3d.js';
+import { art } from './lang.js';
 
 const HALF = Math.tan(20 * Math.PI / 180), DEPTH = .72, N = 5, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), rgb = s => s.split(',').map(v => (v / 255) ** 2.2);
@@ -52,9 +53,9 @@ const dustF = 'precision mediump float; varying float a; uniform vec3 col; void 
 
 // 배경 앞에 서는 것들(트롤, 디멘터, 샹들리에…): 미리 렌더링한 투명 그림
 const spriteV = 'uniform vec4 box; uniform vec2 scr, piv; uniform float rot, flip; varying vec2 v; void main(){ v=vec2(flip>.5?1.-uv.x:uv.x,uv.y); vec2 p=(uv-piv)*box.zw; float c=cos(rot),s=sin(rot); p=vec2(p.x*c-p.y*s,p.x*s+p.y*c)+box.xy; gl_Position=vec4(p/scr*2.-1.,0.,1.); }';
-const spriteF = `precision highp float; varying vec2 v; uniform sampler2D map; uniform vec4 fr; uniform vec2 grid; uniform vec3 tint,fog; uniform float a,mist,wave,time,melt,dpr,lum; uniform vec3 SL[3],SC[3]; ${NOISE}
+const spriteF = `precision highp float; varying vec2 v; uniform sampler2D map; uniform vec4 fr; uniform vec2 grid; uniform vec3 tint,fog; uniform float a,mist,wave,time,melt,dpr,lum,raw; uniform vec3 SL[3],SC[3]; ${NOISE}
 vec4 cell(float i,vec2 f){float c=mod(i,grid.x),r=floor(i/grid.x);return texture2D(map,vec2((c+f.x)/grid.x,1.-(r+1.-f.y)/grid.y));}
-void main(){ vec2 f=v; if(wave>0.)f+=vec2(sin(f.y*9.-time*2.6)+.5*sin(f.y*17.+time*3.7),0.)*wave*(1.-f.y)*(1.-f.y); f=clamp(f,.004,.996); vec4 q=mix(cell(fr.x,f),cell(fr.y,f),fr.z); if(q.a<.004)discard; vec3 lt=vec3(0.); vec2 P=gl_FragCoord.xy/dpr; for(int i=0;i<3;i++){ vec2 D=(P-SL[i].xy)*SL[i].z; lt+=SC[i]/(.16+dot(D,D)*2.2); } lt=lum+.95*(1.-exp(-lt*.55)); vec3 c=q.rgb/q.a; c=pow(c,vec3(2.2))*tint*lt; c=mix(c,fog,mist); c=clamp(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),0.,1.); float al=q.a*a; if(melt>0.){float n=fbm(v*7.+3.);al*=smoothstep(melt*1.25-.2,melt*1.25,n+.08*(1.-melt));} gl_FragColor=vec4(pow(c,vec3(1./2.2)),al); }`;
+void main(){ vec2 f=v; if(wave>0.)f+=vec2(sin(f.y*9.-time*2.6)+.5*sin(f.y*17.+time*3.7),0.)*wave*(1.-f.y)*(1.-f.y); f=clamp(f,.004,.996); vec4 q=mix(cell(fr.x,f),cell(fr.y,f),fr.z); if(q.a<.004)discard; vec3 lt=vec3(0.); vec2 P=gl_FragCoord.xy/dpr; for(int i=0;i<3;i++){ vec2 D=(P-SL[i].xy)*SL[i].z; lt+=SC[i]/(.16+dot(D,D)*2.2); } lt=lum+.95*(1.-exp(-lt*.55)); vec3 c=q.rgb/q.a; c=pow(c,vec3(2.2))*tint*lt; c=mix(c,fog,mist); c=mix(clamp(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),0.,1.),min(c,1.),raw); float al=q.a*a; if(melt>0.){float n=fbm(v*7.+3.);al*=smoothstep(melt*1.25-.2,melt*1.25,n+.08*(1.-melt));} gl_FragColor=vec4(pow(c,vec3(1./2.2)),al); }`;
 const BLACK = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); BLACK.needsUpdate = true;
 // 방마다 손에 닿는 빛: 주광(key)의 방향·색·세기, 반대편 빛(rim), 주변 반사 세기(env). w: 빛 묶음의 세기
 export const LOOK = {
@@ -84,7 +85,7 @@ export class Stage {
     this.fire = new T.Scene(); this.flameMat = new T.ShaderMaterial({ vertexShader: flameV, fragmentShader: flameF, uniforms: { time: { value: 0 } }, depthTest: false, depthWrite: false, transparent: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, toneMapped: false });      // 촛불은 빛만 더하고, 큰 불꽃은 뒤의 불꽃을 가려 혀가 보인다
     const M = 110, g = new T.InstancedBufferGeometry(), p = new T.PlaneGeometry(1, 1); g.index = p.index; g.setAttribute('position', p.attributes.position); g.setAttribute('uv', p.attributes.uv); this.box = new T.InstancedBufferAttribute(new Float32Array(M * 4), 4); this.info = new T.InstancedBufferAttribute(new Float32Array(M * 3), 3); g.setAttribute('box', this.box); g.setAttribute('info', this.info); g.instanceCount = 0; this.flames = new T.Mesh(g, this.flameMat); this.flames.frustumCulled = false; this.fire.add(this.flames);
     const dg = new T.BufferGeometry(), n = 90, a = new Float32Array(n * 3).map(() => Math.random()); dg.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 3), 3)); dg.setAttribute('seed', new T.BufferAttribute(a, 3)); this.dustMat = new T.ShaderMaterial({ vertexShader: dustV, fragmentShader: dustF, uniforms: { time: { value: 0 }, px: { value: 2 }, tip: { value: new T.Vector2() }, col: { value: V(1, .82, .55) } }, depthTest: false, depthWrite: false, transparent: true, blending: T.AdditiveBlending, toneMapped: false }); this.dust = new T.Points(dg, this.dustMat); this.dust.frustumCulled = false; this.fire.add(this.dust);
-    this.spMat = new T.ShaderMaterial({ vertexShader: spriteV, fragmentShader: spriteF, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, uniforms: { map: { value: BLACK }, box: { value: new T.Vector4() }, scr: { value: new T.Vector2() }, piv: { value: new T.Vector2(.5, .5) }, rot: { value: 0 }, flip: { value: 0 }, fr: { value: new T.Vector4() }, grid: { value: new T.Vector2(1, 1) }, tint: { value: V(1, 1, 1) }, fog: { value: V() }, a: { value: 1 }, mist: { value: 0 }, wave: { value: 0 }, time: { value: 0 }, melt: { value: 0 }, dpr: { value: 1 }, lum: { value: 1 }, SL: { value: [V(), V(), V()] }, SC: { value: [V(), V(), V()] } } });
+    this.spMat = new T.ShaderMaterial({ vertexShader: spriteV, fragmentShader: spriteF, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, uniforms: { raw: { value: 0 }, map: { value: BLACK }, box: { value: new T.Vector4() }, scr: { value: new T.Vector2() }, piv: { value: new T.Vector2(.5, .5) }, rot: { value: 0 }, flip: { value: 0 }, fr: { value: new T.Vector4() }, grid: { value: new T.Vector2(1, 1) }, tint: { value: V(1, 1, 1) }, fog: { value: V() }, a: { value: 1 }, mist: { value: 0 }, wave: { value: 0 }, time: { value: 0 }, melt: { value: 0 }, dpr: { value: 1 }, lum: { value: 1 }, SL: { value: [V(), V(), V()] }, SC: { value: [V(), V(), V()] } } });
     const sq = new T.Mesh(new T.PlaneGeometry(1, 1), this.spMat); sq.frustumCulled = false; this.sp = new T.Scene(); this.sp.add(sq); this.sprites = {}; this.zoom = 1; this.focus = [.5, .5];
     this.sc = new T.Scene(); this.cam = new T.PerspectiveCamera(40, 1, .02, 6); const key = this.key = new T.DirectionalLight('#fff', 1); key.castShadow = true; key.shadow.mapSize.set(1536, 1536); const s = key.shadow.camera; s.left = s.bottom = -.34; s.right = s.top = .34; s.near = .1; s.far = 2.4; key.shadow.bias = -.0004; key.shadow.normalBias = .0009; key.shadow.radius = 3.5;
     this.rim = new T.DirectionalLight('#fff', 1); this.lamp = new T.PointLight('#fff', 0, 0, 2); this.sc.add(key, key.target, this.rim, this.rim.target, this.lamp);
@@ -95,7 +96,7 @@ export class Stage {
   // 배경 한 벌을 내려받는다. 이미 받은 것은 다시 받지 않는다
   room(name) {
     return this.rooms[name] ||= (async () => {
-      const u = new URL(`../assets/rooms/${name}.json`, import.meta.url), j = await (await fetch(u)).json(), f = (s, o) => texture(`rooms/${name}_${s}.webp`, { aniso: 1, data: 1, ...o });
+      const u = new URL(`../assets/rooms/${name}.json`, import.meta.url), j = await (await fetch(u, { cache: 'no-cache' })).json(), f = (s, o) => texture(`rooms/${name}_${s}.webp`, { aniso: 1, data: 1, ...o });
       const [C, M, D, ...L] = await Promise.all([f('c'), f('n'), j.door ? f('d') : BLACK, ...j.sets.map(s => f(s))]); for (const t of [C, M, ...(j.door ? [D] : []), ...L]) { t.generateMipmaps = false; t.minFilter = T.LinearFilter; }
       const im = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = new URL(`../assets/rooms/${name}_e.png`, import.meta.url).href; }).catch(() => null); let env = null;
       if (im) { const k = document.createElement('canvas'); k.width = im.width; k.height = im.height; const c = k.getContext('2d', { willReadFrequently: true }); c.drawImage(im, 0, 0); const d = c.getImageData(0, 0, k.width, k.height).data, a = new Float32Array(d.length); for (let y = 0; y < k.height; y++) for (let x = 0; x < k.width; x++) { const i = (y * k.width + x) * 4, o = ((k.height - 1 - y) * k.width + x) * 4; for (let q = 0; q < 3; q++) { const v = (d[i + q] / 255) ** 2; a[o + q] = v / Math.max(.004, 1 - v); } a[o + 3] = 1; } const e = new T.DataTexture(a, k.width, k.height, T.RGBAFormat, T.FloatType); e.mapping = T.EquirectangularReflectionMapping; e.minFilter = e.magFilter = T.LinearFilter; e.needsUpdate = true; env = this.pm.fromEquirectangular(e).texture; e.dispose(); }
@@ -103,9 +104,9 @@ export class Stage {
     })();
   }
   // 움직이는 부분의 그림과 투명 그림은 필요할 때 받는다
-  async clip(name) { const r = await this.room(name); r.K ||= {}; for (const k of Object.keys(r.clips || {})) r.K[k] ||= await texture(`rooms/${name}_${k}.webp`, { aniso: 1, data: 1 }).then(t => { t.generateMipmaps = false; t.minFilter = T.LinearFilter; return t; }); return r; }
+  async clip(name) { const r = await this.room(name); r.K ||= {}; for (const k of Object.keys(r.clips || {})) { const f = art(`${name}_${k}`); if (r.K[k]?.name === f) continue; const t = await texture(`rooms/${f}.webp`, { aniso: 1, data: 1 }); t.generateMipmaps = false; t.minFilter = T.LinearFilter; t.name = f; r.K[k]?.dispose(); r.K[k] = t; } return r; }
   sprite(name) {
-    return this.sprites[name] ||= (async () => { this.meta ||= fetch(new URL('../assets/rooms/sprites.json', import.meta.url)).then(r => r.json()); const m = (await this.meta)[name], t = await texture(`rooms/sp_${name}.webp`, { aniso: 1, data: 1 }); t.premultiplyAlpha = true; if (m.n > 1) { t.generateMipmaps = false; t.minFilter = T.LinearFilter; } return this.sprites[name].got = { ...m, t }; })().catch(e => { console.warn(name, e); return null; });
+    return this.sprites[name] ||= (async () => { this.meta ||= fetch(new URL('../assets/rooms/sprites.json', import.meta.url), { cache: 'no-cache' }).then(r => r.json()); const m = (await this.meta)[name], t = await texture(`rooms/sp_${name}.webp`, { aniso: 1, data: 1 }); t.premultiplyAlpha = true; if (m.n > 1) { t.generateMipmaps = false; t.minFilter = T.LinearFilter; } return this.sprites[name].got = { ...m, t }; })().catch(e => { console.warn(name, e); return null; });
   }
   // 느린 장면이 1.5초쯤 쌓이면 해상도를 낮춘다. 가장 낮춰도 느리면 onheavy로 알려 평면으로 바꾼다
   pace() {
@@ -121,12 +122,12 @@ export class Stage {
   bg(x, y, z) { const [cx, cy] = this.cover(), u = this.mat.uniforms, s = u.shift.value, t = u.tf.value; return V(((x / this.W - .5) * cx + s.x) * 2 * u.asp.value * t * z, ((.5 - y / this.H) * cy + s.y) * 2 * t * z, -z); }
   pic(u, v) { const [cx, cy] = this.cover(), s = this.mat.uniforms.shift.value; return { x: ((u - .5 - s.x) / cx + .5) * this.W, y: (.5 - (v - .5 - s.y) / cy) * this.H }; }
   tip(x, y, z = DEPTH) { const k = HALF * 2 * z / this.U; return V((x - this.W / 2) * k, (this.H / 2 - y) * k, -z); }
-  // p: { name, x, y(화면 px), h(높이 px), f(몇 번째 장), loop, rot, a, flip, piv:[x,y], full, stretch, tint, lum, lit, fog, mist, wave, melt }
+  // p: { name, x, y(화면 px), h(높이 px), f(몇 번째 장), loop, rot, a, flip, piv:[x,y], full, stretch, tint, lum, raw(그림의 색 그대로: 불꽃), lit, fog, mist, wave, melt }
   // full: 높이와 기준점을 여백까지 포함한 원래 그림으로 잰다(장마다 크기가 다른 묶음을 맞출 때)
   put(p, o) {
     const s = this.sprites[p.name]?.got; if (!s) { this.sprite(p.name); return; } const u = this.spMat.uniforms, n = s.n, f = p.loop ? ((p.f % n) + n) % n : clamp(p.f || 0, 0, n - 1), i = Math.floor(f), k = p.h / (p.full ? s.full[1] : s.px[1]); let [a, b] = p.piv || [.5, .5]; if (p.full) { a = (a * s.full[0] - s.at[0]) / s.px[0]; b = 1 - ((1 - b) * s.full[1] - s.at[1]) / s.px[1]; if (p.flip) a = 1 - a; }
     u.map.value = s.t; u.grid.value.set(...s.grid); u.fr.value.set(i, p.loop ? (i + 1) % n : Math.min(n - 1, i + 1), f - i, 0); u.box.value.set(p.x, this.H - p.y, p.stretch || k * s.px[0], k * s.px[1]); u.scr.value.set(this.W, this.H); u.piv.value.set(a, b); u.rot.value = p.rot || 0; u.flip.value = p.flip ? 1 : 0; u.a.value = (p.a ?? 1) * this.seen; u.mist.value = p.mist || 0; u.fog.value.set(...(p.fog || [0, 0, 0])); u.wave.value = p.wave || 0; u.melt.value = p.melt || 0; u.time.value = this.t % 1000; u.dpr.value = this.R.getPixelRatio();
-    u.lum.value = p.lum ?? 1; u.tint.value.set(...(p.tint || [1, 1, 1])); for (let i = 0; i < 3; i++) { const l = o.lights[i]; if (l && l.pow > .01) { const c = rgb(l.col), q = l.pow * (p.lit ?? .5); u.SL.value[i].set(l.x, this.H - l.y, 1 / this.U); u.SC.value[i].set(c[0] * q, c[1] * q, c[2] * q); } else u.SC.value[i].set(0, 0, 0); } this.R.render(this.sp, this.ortho);
+    u.lum.value = p.lum ?? 1; u.raw.value = p.raw ? 1 : 0; u.tint.value.set(...(p.tint || [1, 1, 1])); for (let i = 0; i < 3; i++) { const l = o.lights[i]; if (l && l.pow > .01) { const c = rgb(l.col), q = l.pow * (p.lit ?? .5); u.SL.value[i].set(l.x, this.H - l.y, 1 / this.U); u.SC.value[i].set(c[0] * q, c[1] * q, c[2] * q); } else u.SC.value[i].set(0, 0, 0); } this.R.render(this.sp, this.ortho);
   }
   // o: { tip:{x,y}, wand, arm, pose, lights:[{x,y,z,col,pow}], w:[..], ex, blaze:[{x,y,w,h,s}] }
   frame(o, dt) {

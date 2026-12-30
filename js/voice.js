@@ -1,6 +1,7 @@
-// 말한 주문 확인. 브라우저 음성 인식(한국어)이 받아 적은 글자를 자모 단위로 비교한다.
+// 말한 주문 확인. 브라우저 음성 인식이 받아 적은 글자를 소리 나는 대로 풀어 견준다. 한국어는 낱자로, 영어는 읽는 소리로 푼다.
 import { SPELLS, byId } from './spells.js';
 import { store } from './store.js';
+import { lang, t as text } from './lang.js';
 const CHO = [...'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'], JUNG = [...'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ'];
 const JONG = ['', ...'ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ'];
 export function jamo(s) {
@@ -13,8 +14,18 @@ export function jamo(s) {
   }
   return o;
 }
-const NEAR = ['ㄱㄲㅋ', 'ㄷㄸㅌ', 'ㅂㅃㅍ', 'ㅅㅆㅈㅊ', 'ㅐㅔㅖㅒ', 'ㅓㅗㅜㅡ', 'ㅏㅓ', 'ㅜㅠ', 'ㅗㅛ', 'ㄴㅁㅇ', 'ㅣㅟㅢ'];
-const cost = (a, b) => a === b ? 0 : NEAR.some(g => g.includes(a) && g.includes(b)) ? 0.4 : 1;
+// 영어 철자를 거친 소리로 바꾼다. 음성 인식은 주문을 비슷한 낱말로 받아 적으므로(Accio를 “a key oh”로) 철자가 아니라 소리를 견주어야 한다
+// 닿소리는 소문자와 S(sh) C(ch) J(j) T(th), 홀소리는 I(ee) E(e) A(a, 짧은 o) O(oh) U(oo)
+const DIGIT = ['oh', 'one', 'to', 'three', 'for', 'five', 'six', 'seven', 'ate', 'nine'];
+const RULE = [[/[^a-z ]/g, ''], [/ce(s?)\b/g, 's$1'], [/([^g])ge(s?)\b/g, '$1j$2'], [/\b(\w+?)(ed|es|e)\b/g, (m, a, b) => a.length < 2 || /[lr]$/.test(a) && b === 'es' ? m : b === 'e' ? (/[aeiouy]/.test(a) ? a : a + 'i') : b === 'ed' ? a + 'd' : a + 's'],
+  [/\bkn|\bgn/g, 'n'], [/\bwr/g, 'r'], [/mb\b/g, 'm'], [/([aeiou])gh(?=t|\b| )/g, '$1'], [/ph/g, 'f'], [/tch|ch/g, 'C'], [/sh|[tscx]i(?=on|a|ous)/g, 'S'], [/th/g, 'T'], [/dge?/g, m => m === 'dge' ? 'J' : m === 'dg' ? 'J' : m], [/ck|cq|qu?/g, m => m[0] === 'q' ? (m === 'qu' ? 'kw' : 'k') : 'k'],
+  [/x/g, 'ks'], [/cc(?=[iey])/g, 'k'], [/c(?=[iey])/g, 's'], [/c/g, 'k'], [/g(?=[iey])/g, 'J'], [/j/g, 'J'], [/wh/g, 'w'], [/z/g, 's'],
+  [/igh|\b(i|my|by|fly|eye)\b/g, 'AI'], [/ee|ea|ie|ei|ey\b|y\b/g, 'I'], [/oo|ou|ew|ue|ui|eu/g, 'U'], [/oa|ow|oe/g, 'O'], [/ai|ay|ey/g, 'E'], [/au|aw/g, 'A'], [/([aeiou])h(?![aeiou])/g, '$1'], [/h/g, ''],
+  [/a/g, 'A'], [/e/g, 'E'], [/i|y/g, 'I'], [/o/g, 'O'], [/u/g, 'U'], [/ /g, ''], [/(.)\1+/g, '$1']];
+export const sounds = s => RULE.reduce((w, [a, b]) => w.replace(a, b), s.toLowerCase().replace(/\.(?=\w)/g, ' point ').replace(/\d/g, d => ` ${DIGIT[d]} `).replace(/[-’']/g, ' '));
+const say = s => lang === 'ko' ? jamo(s) : sounds(s);
+const NEAR = { ko: ['ㄱㄲㅋ', 'ㄷㄸㅌ', 'ㅂㅃㅍ', 'ㅅㅆㅈㅊ', 'ㅐㅔㅖㅒ', 'ㅓㅗㅜㅡ', 'ㅏㅓ', 'ㅜㅠ', 'ㅗㅛ', 'ㄴㅁㅇ', 'ㅣㅟㅢ'], en: ['kg', 'tdT', 'pb', 'fv', 'sSCJ', 'mn', 'lr', 'wUv', 'IEA', 'AOU', 'yI'] };
+const cost = (a, b) => a === b ? 0 : NEAR[lang].some(g => g.includes(a) && g.includes(b)) ? 0.4 : 1;
 // 들린 말 어딘가에 주문이 들어 있으면 된다(앞뒤 군말은 벌점 없음)
 function sim(heard, want) {
   const m = want.length; if (!m || !heard.length) return 0;
@@ -26,22 +37,23 @@ function sim(heard, want) {
   }
   return 1 - Math.min(...p) / m;
 }
-export const NEED = 0.66;
+export const NEED = .66, SURE = .78;          // NEED: 하려던 주문이면 이만큼만 비슷해도 받아 준다. SURE: 다른 주문을 말했다고 하려면 더 또렷해야 한다
+const ALIAS = () => lang === 'ko' ? 'alias' : 'alias:' + lang, name = id => say(byId[id].title);
+// ‘스페시알리스 레벨리오’에는 ‘레벨리오’가, ‘페스티스 인센디움’에는 ‘인센디오’와 거의 같은 소리가 들어 있다
+export const holds = (long, short) => name(long).length > name(short).length + 3 && sim(name(long), name(short)) >= .9;
 export function scoreSpell(text, id) {
-  const h = jamo(text), learned = store.get('alias', {})[id] || [];
-  return Math.max(...byId[id].say.concat(learned).map(w => sim(h, jamo(w))));
+  const h = say(text), learned = store.get(ALIAS(), {})[id] || [];
+  return Math.max(...byId[id].say.concat(learned).map(w => sim(h, say(w))));
 }
 export function matchVoice(texts, id) {
-  let top = { id: null, s: 0 }, mine = 0;
-  for (const t of texts) for (const s of SPELLS) {
-    const v = scoreSpell(t, s.id);
-    if (s.id === id) mine = Math.max(mine, v);
-    if (v > top.s) top = { id: s.id, s: v };
-  }
-  return { ok: mine >= NEED && mine >= top.s - 0.06, mine, best: top.s >= NEED ? top.id : null };
+  const S = Object.fromEntries(SPELLS.map(s => [s.id, Math.max(0, ...texts.map(t => scoreSpell(t, s.id)))]));
+  let top = SPELLS.reduce((a, s) => S[s.id] > S[a] ? s.id : a, SPELLS[0].id);
+  top = SPELLS.find(s => S[s.id] > .8 && holds(s.id, top))?.id || top;          // 긴 이름도 거의 다 들렸으면 긴 쪽을 말한 것이다
+  const mine = S[id] || 0;
+  return { ok: mine >= NEED && (mine >= S[top] - .06 || id === top), mine, best: S[top] >= SURE ? top : null };
 }
 export function learn(text, id) {
-  const a = store.get('alias', {}); (a[id] ||= []).push(text); a[id] = [...new Set(a[id])].slice(-6); store.set('alias', a);
+  const a = store.get(ALIAS(), {}); (a[id] ||= []).push(text); a[id] = [...new Set(a[id])].slice(-6); store.set(ALIAS(), a);
 }
 
 export class Voice {
@@ -57,7 +69,7 @@ export class Voice {
   reset() { this.texts = []; this.skip = ''; this.live = ''; try { this.r?.abort(); } catch {} }
   #open() {
     const R = window.SpeechRecognition || window.webkitSpeechRecognition, r = this.r = new R();
-    Object.assign(r, { lang: 'ko-KR', continuous: true, interimResults: true, maxAlternatives: 5 });
+    Object.assign(r, { lang: text.listen, continuous: true, interimResults: true, maxAlternatives: 5 });
     r.onresult = e => {
       if (r !== this.r) return;
       this.fails = 0;
@@ -74,9 +86,9 @@ export class Voice {
       if (this.texts.length) this.onheard(this.texts[this.texts.length - 1]);
     };
     r.onerror = e => {
-      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { this.on = false; this.error = '마이크 사용이 막혀 있어요.'; this.onfail?.(this.error); }
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { this.on = false; this.error = 'denied'; this.onfail?.(this.error); }
       else if (e.error === 'network' || e.error === 'audio-capture' || e.error === 'language-not-supported') {
-        if (++this.fails > 3) { this.on = false; this.error = '이 브라우저에서는 음성 인식이 되지 않아요.'; this.onfail?.(this.error); }
+        if (++this.fails > 3) { this.on = false; this.error = 'broken'; this.onfail?.(this.error); }
       }
     };
     r.onend = () => { if (this.on && r === this.r) setTimeout(() => this.on && r === this.r && this.#open(), 150); };

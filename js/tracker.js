@@ -35,8 +35,7 @@ export class ColorTracker {
     for (let i = 0; i < n; i++) if (any[i]) { same++; const x = i % w; if (!me || Math.hypot(x - me.x * w, (i - x) / w - me.y * h) > R) back[i] = 1; }
     this.back = back; if (me) { this.color.a = me.a / n; this.last = me; }
     const share = same / n;
-    const warn = this.color.s < 0.35 || this.color.v < 0.2 ? '색이 흐리거나 어두워요. 형광 초록이나 분홍처럼 선명한 스티커가 잘 잡혀요.'
-      : share > 0.06 ? '화면에 비슷한 색이 많아요. 배경이나 옷과 다른 색이면 더 정확해요.' : '';
+    const warn = this.color.s < 0.35 || this.color.v < 0.2 ? 'pale' : share > 0.06 ? 'many' : '';          // 글은 lang/*.js의 cam에 있다
     return { ...this.color, share, warn };
   }
   // 0이면 다른 색, 1에 가까울수록 등록한 색 그대로

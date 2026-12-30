@@ -105,7 +105,7 @@ export class Arm {
     this.M = {
       wood(w) { const [c, t, r] = WOOD[w.wood], k = 'wood' + w.wood, m = t === 1 ? w1 : w2; return me.mats[k] ||= new T.MeshPhysicalMaterial({ color: twice(c), map: m, bumpMap: m, bumpScale: .35, roughness: r, clearcoat: w.wood === 'moss' ? .15 : .65, clearcoatRoughness: .22 }); },
       metal(w) { const [c, r] = METAL[w.metal], k = 'metal' + w.metal; return me.mats[k] ||= new T.MeshStandardMaterial({ color: c, metalness: 1, roughness: r, bumpMap: lk, bumpScale: .12 }); },
-      gem(w) { const c = new T.Color(`rgb(${get(w, 'glow')[1]})`), k = 'gem' + w.glow; return me.mats[k] ||= new T.MeshPhysicalMaterial({ color: c.clone().multiplyScalar(.35), roughness: .04, clearcoat: 1, clearcoatRoughness: .02, emissive: c, emissiveIntensity: .35, iridescence: .5, iridescenceIOR: 1.6 }); },
+      gem(w) { const c = new T.Color(`rgb(${get(w, 'glow')[0]})`), k = 'gem' + w.glow; return me.mats[k] ||= new T.MeshPhysicalMaterial({ color: c.clone().multiplyScalar(.35), roughness: .04, clearcoat: 1, clearcoatRoughness: .02, emissive: c, emissiveIntensity: .35, iridescence: .5, iridescenceIOR: 1.6 }); },
       leather: new T.MeshPhysicalMaterial({ color: twice('#4a2616'), map: lk, normalMap: ln, normalScale: new T.Vector2(1.2, 1.2), roughness: .55, clearcoat: .15, clearcoatRoughness: .5 }),
     };
     this.lag = null; return this;
@@ -114,7 +114,7 @@ export class Arm {
   dress(w) {
     const key = ['wood', 'body', 'grip', 'metal', 'glow'].map(k => w[k]).join(); if (key !== this.key) { this.key = key; if (this.wand) this.in.remove(this.wand); this.wand = this.make(w); this.wand.quaternion.setFromUnitVectors(V(0, 1, 0), this.D); this.wand.position.copy(this.P).addScaledVector(this.D, -BUTT); this.in.add(this.wand); this.wand.updateMatrix(); { const t = this.wand.userData.tip; this.tip = V(t.x, t.y, t.z).applyMatrix4(this.wand.matrix); }; }
     if (w.skin !== this.tone) { this.tone = w.skin; this.skin.color.copy(twice(SKIN[w.skin])); this.skin.sheenColor.set(w.skin > 'b' ? '#7a4632' : '#ffb59a'); }
-    if (w.sleeve !== this.trim) { this.trim = w.sleeve; this.band.band.value.set(get(w, 'sleeve')[1]).multiplyScalar(.75); }
+    if (w.sleeve !== this.trim) { this.trim = w.sleeve; this.band.band.value.set(get(w, 'sleeve')[0]).multiplyScalar(.75); }
     this.side = w.hand === 'left' ? -1 : 1;
   }
   make(w) { const key = ['wood', 'body', 'grip', 'metal', 'glow'].map(k => w[k]).join(); return (this.wands[key] ||= buildWand(w, this.M)).clone(); }
