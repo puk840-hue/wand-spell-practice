@@ -5,8 +5,9 @@ import { Voice } from './voice.js';
 import { my, same, PARTS, PRESETS } from './wand.js';
 import { mix } from './audio.js';
 import { got as taped } from './record.js';
-import { S, NEED, inp, ready, voiceOn, mission, has, count, left, full, year, todo, answers, open } from './state.js';
+import { S, NEED, inp, ready, voiceOn, mission, has, count, left, full, year, todo, answers, open, undone, cleared, passed, task } from './state.js';
 import { all, ROUND, SOUNDS } from './bank.js';
+import { TEST } from './exam.js';
 import { t, lang, chosen, PACKS } from './lang.js';
 
 const $ = q => document.querySelector(q), panel = $('#panel');
@@ -92,10 +93,16 @@ function ask() {
 <div class="choices num${q.wide ? ' wide' : ''}${q.t === 'shape' ? ' runes' : ''}">${q.opts.map((o, i) => btn('zpick', o.rune ? rune(byId[o.rune]) : esc(o.text), { arg: i, cls: over ? (i === q.hit ? 'hit' : i === q.pick ? 'out' : 'rest') : '', off: over, label: o.rune ? esc(Q.pic(i + 1, byId[o.rune].steps.join(', '))) : '' })).join('')}</div>
 ${over ? `<div class="card" role="status"><h3>${ok ? Q.right : Q.bad}</h3><p><b>${esc(a.title)}</b> <span lang="en">${esc(lang === 'ko' ? a.name : a.pron)}</span></p><p>${esc(a.effect)}.</p>${q.t === 'kind' ? `<p>${t.book.cat}: ${t.cats[a.cat]}</p>` : ''}${move ? ols(a) : ''}${mine ? `<p class="dim">${esc(Q.mine(mine.title, mine.effect))}</p>` : ''}</div>` : ''}<div class="row">${over ? btn('znext', Z.i + 1 < ROUND ? Q.next : Q.end, { cls: 'go' }) : ''}${SOUNDS.includes(q.t) || over ? btn('zhear', SOUNDS.includes(q.t) ? Q.rehear : t.practice.hear) : ''}</div>`;
 }
+// 학년 메달. 아직 받지 못한 것은 그림자만 보인다
+const medal = (y, own = passed(y)) => `<i class="medal${own ? '' : ' no'}" style="--i:${y - 1}" role="img" aria-label="${own ? t.exam.has(y) : t.exam.none(y)}"></i>`;
+// 한 학년의 미션을 다 풀면 나오는 시험 단추
+const sitting = y => cleared(y) ? btn('exam', `${medal(y)}<span>${passed(y) ? t.exam.done(y) : t.exam.go(y)}</span>`, { arg: y, cls: 'sit' }) : `<p class="dim">${full(y) ? t.exam.left(y, undone(y)) : t.school.locked(y, left(y).length)}</p>`;
+// 시험에 나온 주문마다 한 줄. 누르면 연습으로 간다
+const marks = (L, act, say) => `<div class="score">${L.map(([s, ok]) => btn(act, `${ICON[ok ? 'ok' : 'no']}<b>${esc(s.title)}</b><span>${esc(s.effect)}</span>`, { arg: s.id, cls: ok ? 'ok' : 'no', label: esc(say(ok, s.title, s.effect)) })).join('')}</div>`;
 // 미션 번호. 학년마다 한 줄이고, 잠긴 학년은 몇 개가 모자란지만 알려 준다
 const seals = () => YEARS.map(y => {
   const L = MISSIONS.map((m, i) => ({ m, i })).filter(x => x.m.y === y); if (!L.length) return '';
-  return `<div class="yrow"><h3 class="yh">${t.year(y)} <small>${t.theme[y]}</small></h3><div class="list seals">${L.map(({ m, i }, k) => open(m) ? btn('m', `<b${S.solved[m.id] ? ' class="seal"' : ''}>${k + 1}</b>${stars(S.solved[m.id])}`, { arg: i, on: i === S.m, label: esc(t.mission.label(y, k + 1, t.missions[m.id].title, S.solved[m.id])) }) : btn('m', LOCK, { off: true, cls: 'lock', label: t.mission.lock })).join('')}</div>${full(y) ? '' : `<p class="dim">${t.school.locked(y, left(y).length)}</p>`}</div>`;
+  return `<div class="yrow"><h3 class="yh">${t.year(y)} <small>${t.theme[y]}</small></h3><div class="list seals">${L.map(({ m, i }, k) => open(m) ? btn('m', `<b${S.solved[m.id] ? ' class="seal"' : ''}>${k + 1}</b>${stars(S.solved[m.id])}`, { arg: i, on: i === S.m, label: esc(t.mission.label(y, k + 1, t.missions[m.id].title, S.solved[m.id])) }) : btn('m', LOCK, { off: true, cls: 'lock', label: t.mission.lock })).join('')}</div>${sitting(y)}</div>`;
 }).join('');
 
 const VIEW = {
@@ -103,7 +110,7 @@ const VIEW = {
   home() {
     const y = year(), H = t.home;
     return `<h2>${H.ask}</h2>${modes()}<div class="row">${btn('todo', H.start, { cls: 'go' })}${btn('go', H.mission, { arg: 'mission' })}</div>
-<div class="card"><h3>${y ? `${H.now}: ${t.year(y)}` : t.school.all}</h3>${y ? `<p class="dim">${t.theme[y]}</p><div class="list six">${ofYear(y).map(s => cell(s, 'learn')).join('')}</div>` : ''}<dl class="tally"><dt>${t.school.spells}</dt><dd>${count()} / ${SPELLS.length}</dd><dt>${t.school.missions}</dt><dd>${MISSIONS.filter(m => S.solved[m.id]).length} / ${MISSIONS.length}</dd></dl></div>
+<div class="card"><h3>${y ? `${H.now}: ${t.year(y)}` : t.school.all}</h3>${y ? `<p class="dim">${t.theme[y]}</p><div class="list six">${ofYear(y).map(s => cell(s, 'learn')).join('')}</div>` : ''}<dl class="tally"><dt>${t.school.spells}</dt><dd>${count()} / ${SPELLS.length}</dd><dt>${t.school.missions}</dt><dd>${MISSIONS.filter(m => S.solved[m.id]).length} / ${MISSIONS.length}</dd><dt>${t.exam.medals}</dt><dd>${YEARS.filter(passed).length} / ${YEARS.length}</dd></dl><div class="medals">${YEARS.map(y => medal(y)).join('')}</div></div>
 <div class="card mywand">${wandPic('my')}${btn('go', H.wand, { arg: 'wand' })}</div>${fan()}`;
   },
   wand() {
@@ -129,11 +136,23 @@ ${s.year === 0 ? `<p class="dim">${t.school.dark}</p>` : ''}${S.mode === 'adv' &
   mission() {
     const m = mission(), N = t.mission;
     if (!open(m)) { const y = year(); return `<div><h2>${t.school.none}</h2></div><p class="big">${t.school.why(y)}</p><h3>${t.school.left}</h3><div class="list">${left(y).map(s => cell(s, 'learn')).join('')}</div>${btn('todo', t.school.go, { cls: 'go' })}${seals()}`; }
-    const X = t.missions[m.id], ans = answers(m).map(id => byId[id]), a = ans[0], mates = MISSIONS.filter(x => x.y === m.y);
+    const X = t.missions[m.id], ans = answers(m).map(id => byId[id]), a = ans[0], mates = MISSIONS.filter(x => x.y === m.y), last = S.fix && cleared(m.y) && !passed(m.y);
     return `<div><p class="dim">${N.of(m.y, mates.indexOf(m) + 1, mates.length)}</p><h2>${X.title}</h2></div><p class="big">${X.ask}</p>
-${S.fix ? `<div class="card done" role="status"><h3>${N.solved}</h3><p>${X.done}</p><p>${stars(S.solved[m.id])} ${N.ans(ans.map(s => s.title))}</p></div><div class="row">${btn('mnext', N.next, { cls: 'go' })}${btn('m', N.again, { arg: S.m })}</div>`
+${S.fix ? `<div class="card done" role="status"><h3>${N.solved}</h3><p>${X.done}</p><p>${stars(S.solved[m.id])} ${N.ans(ans.map(s => s.title))}</p>${last ? `<p>${t.exam.open(m.y)}</p>` : ''}</div><div class="row">${last ? btn('exam', t.exam.go(m.y), { arg: m.y, cls: 'go' }) : ''}${btn('mnext', N.next, last ? {} : { cls: 'go' })}${btn('m', N.again, { arg: S.m })}</div>`
     : `${S.mode === 'beg' ? choices('choose', S.opts, S.out, S.fixing && S.opts.find(x => m.ans.includes(x))) : ready() ? `<p class="dim">${N[S.mode]}</p>` : prep()}${S.note ? `<p class="hint" role="status">${esc(S.note)}</p>` : ''}${S.hint ? `<div class="card"><p>${X.hint}</p>${S.hint > 1 ? `<p class="kr">${a.title}</p><p class="dim">${a.effect}.</p>` : ''}${S.hint > 2 ? ols(a) : ''}</div>` : ''}${S.hint < (S.mode === 'beg' ? 1 : 3) ? btn('hint', N.hints[S.hint]) : ''}`}
 ${seals()}`;
+  },
+  exam() {
+    const X = S.x, E = t.exam, y = X.y, q = X.list[X.i], best = S.pass[y], beg = S.mode === 'beg';
+    if (X.on === 'home') return `<div><p class="dim">${t.theme[y]}</p><h2>${E.title(y)}</h2></div><p class="big">${E.about}</p><p>${E.mix(y)}${beg ? '' : ` ${E.once}`}</p><div class="row">${btn('xstart', best === undefined ? E.start : E.again, { cls: 'go' })}${btn('go', E.back, { arg: 'mission' })}</div><div class="card prize">${medal(y)}<div><h3>${E.has(y)}</h3><p>${best === undefined ? E.fresh : E.best(best)}</p></div></div><p class="dim">${E.mode(t.mode[S.mode].full)}</p>`;
+    if (X.on === 'end') {
+      const n = X.list.filter(q => q.ok).length;
+      return `<div><h2>${X.won ? E.win(y) : E.lose}</h2><p class="big">${E.score(n)}</p><p>${X.won ? (YEARS.every(passed) ? E.all : E.got) : E.retry}</p></div><div class="row">${X.won ? (todo() ? btn('todo', t.school.up(year()), { cls: 'go' }) : btn('go', E.back, { arg: 'mission', cls: 'go' })) : btn('xstart', E.again, { cls: 'go' })}${X.won && !todo() ? '' : btn('go', E.back, { arg: 'mission' })}</div><h3>${E.list}</h3>${marks(X.list.map(q => [byId[q.id], q.ok]), 'learn', E.label)}<p class="dim">${E.learn}</p>`;
+    }
+    const a = byId[q.id], over = q.pick !== null, other = over && !q.ok && byId[q.pick];
+    return `<div class="steps five" role="img" aria-label="${E.at(X.i + 1)}">${X.list.map((x, i) => `<i class="${x.pick !== null ? (x.ok ? 'ok' : 'no') : i === X.i ? 'now' : ''}"></i>`).join('')}</div><div class="ask"><p class="dim">${E.of(y, X.i + 1)}</p><p class="big">${t.tasks[q.id]}</p></div>
+${beg ? choices('xpick', q.opts, over && !q.ok ? [q.pick] : [], over && q.opts.find(id => q.ans.includes(id))) : over ? '' : ready() ? `<p class="dim">${t.mission[S.mode]}</p>` : prep()}${S.note ? `<p class="hint" role="status">${esc(S.note)}</p>` : ''}
+${over ? `<div class="card" role="status"><h3>${q.ok ? E.right : E.bad}</h3><p><b>${esc(a.title)}</b> <span lang="en">${esc(lang === 'ko' ? a.name : a.pron)}</span>. ${esc(a.effect)}.</p>${other ? `<p class="dim">${esc(E.cast(other.title))}</p>` : ''}${q.ok ? '' : ols(a)}</div><div class="row">${btn('xnext', X.i + 1 < TEST ? E.next : E.end, { cls: 'go' })}${btn('speak', t.practice.hear, { arg: a.id })}</div>` : ready() || beg ? `<div class="row">${btn('xskip', E.skip)}</div>` : ''}`;
   },
   quiz() {
     const Z = S.z, Q = t.quiz, bank = all(), seen = S.log.seen, wrong = bank.filter(e => seen[e.id] === 0).length, num = n => n.toLocaleString(lang); if (Z.on === 'play') return ask();
@@ -141,7 +160,7 @@ ${seals()}`;
     if (Z.on === 'end') {
       const n = Z.list.filter(q => q.pick === q.hit).length;
       return `<div><h2>${Q.result(n)}</h2><p>${Q.say(n)}${Z.top ? ` ${Q.top}` : ''}</p></div><div class="row">${btn('zstart', Q.again, { cls: 'go' })}${again}</div>
-<h3>${Q.list}</h3><div class="score">${Z.list.map(q => { const s = byId[q.s], ok = q.pick === q.hit; return btn('peek', `${ICON[ok ? 'ok' : 'no']}<b>${esc(s.title)}</b><span>${esc(s.effect)}</span>`, { arg: s.id, cls: ok ? 'ok' : 'no', label: esc(Q.label(ok, s.title, s.effect)) }); }).join('')}</div><p class="dim">${Q.peek}</p>`;
+<h3>${Q.list}</h3>${marks(Z.list.map(q => [byId[q.s], q.pick === q.hit]), 'peek', Q.label)}<p class="dim">${Q.peek}</p>`;
     }
     const done = bank.filter(e => seen[e.id] !== undefined).length;
     return `<div><h2>${Q.title}</h2><p class="big">${Q.about(ALL.length, num(bank.length))}</p></div>
@@ -172,11 +191,11 @@ const tall = matchMedia('(max-width:820px),(max-width:1100px) and (orientation:p
 export const narrow = () => tall.matches && innerHeight > 500, toTop = () => { if (narrow()) scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
 export function draw() {
   const f = document.activeElement, key = panel.contains(f) && f.dataset.act ? `[data-act="${f.dataset.act}"]${f.dataset.arg !== undefined ? `[data-arg="${f.dataset.arg}"]` : ''}` : '';
-  panel.innerHTML = VIEW[S.view](); if (S.view === 'book') sift(); const page = S.view + (S.view === 'quiz' ? S.z.on + S.z.i : S.spell.id + S.m + S.step); if (page !== shown) { shown = page; panel.scrollTop = 0; toTop(); }
+  panel.innerHTML = VIEW[S.view](); if (S.view === 'book') sift(); const page = S.view + (S.view === 'quiz' ? S.z.on + S.z.i : S.view === 'exam' ? S.x.on + S.x.i : S.spell.id + S.m + S.step); if (page !== shown) { shown = page; panel.scrollTop = 0; toTop(); }
   if (key) panel.querySelector(key)?.focus({ preventScroll: true });
-  document.body.dataset.view = S.view; document.body.dataset.pen = inp() === 'touch' && S.mode !== 'beg' && (S.view === 'mission' || (S.view === 'practice' && S.step !== 'demo')) ? 'on' : '';      // 그리는 화면에서만 스크롤을 막는다
+  document.body.dataset.view = S.view; document.body.dataset.pen = inp() === 'touch' && S.mode !== 'beg' && (S.view === 'mission' || task() || (S.view === 'practice' && S.step !== 'demo')) ? 'on' : '';      // 그리는 화면에서만 스크롤을 막는다
   document.body.dataset.q = S.view === 'quiz' && S.z.on === 'play' ? S.z.list[S.z.i].t : ''; $('#mode').textContent = t.mode[S.mode].full;
-  document.querySelectorAll('nav button').forEach(b => b.dataset.view === S.view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')); drawMute();
+  document.querySelectorAll('nav button').forEach(b => b.dataset.view === (S.view === 'exam' ? 'mission' : S.view) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')); drawMute();
 }
 export function drawMute() { const b = $('#mute'); b.innerHTML = SPEAKER(mix.mute); b.setAttribute('aria-pressed', mix.mute); b.setAttribute('aria-label', mix.mute ? t.unmute : t.mute); }
 export const lit = z => { const n = panel.querySelectorAll('.kr.live span'); n.forEach((e, i) => e.classList.toggle('on', z > 0 && i < Math.ceil(z * n.length))); };

@@ -149,6 +149,13 @@ input[type=range]::-moz-range-thumb{width:34px;height:34px;border:0;background:u
 .score{display:grid;gap:0}.score button{border-image:none;filter:none;color:var(--ink);text-shadow:none;text-align:left;display:grid;grid-template-columns:24px 1fr;gap:0 8px;padding:9px 6px;border-bottom:1px solid var(--line);border-radius:0}.score button:hover{background:rgba(120,72,20,.12);filter:none}
 .score svg{width:19px;height:19px;margin-top:4px}.score b{font:400 19px/1.35 var(--serif)}.score span{grid-column:2;color:var(--dim);font-size:15.5px;line-height:1.45}.score .no b{color:var(--red)}
 
+/* 학년 시험과 메달 */
+.medal{display:block;width:100%;aspect-ratio:362/563;background:url(assets/rooms/sp_medal.webp) calc(var(--i)*100%/6) 0/700% 100% no-repeat;filter:drop-shadow(0 3px 3px rgba(40,18,2,.55))}.medal.no{filter:brightness(0);opacity:.16}
+.medals{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:4px}
+#panel .sit{display:flex;align-items:center;justify-content:center;gap:12px;min-height:58px;padding:6px 16px 7px}.sit .medal{width:30px;flex:none}.sit .medal.no{filter:brightness(0) invert(1);opacity:.32}
+.prize{grid-template-columns:74px minmax(0,1fr);gap:18px;align-items:center}
+.steps.five{grid-template-columns:repeat(5,1fr)}
+
 /* 주문책 */
 .find{display:grid;grid-template-columns:1fr 148px;gap:8px}.find input{min-height:46px;padding:6px 14px;font:inherit;color:var(--ink);background:rgba(255,240,205,.55);border:2px solid #8d6426;border-radius:5px;box-shadow:inset 0 2px 5px rgba(50,26,6,.3)}.find input::placeholder{color:#7b603c;opacity:1}
 #panel h2.sub{font-size:26px;margin:14px 0 2px}#panel section{display:grid;gap:12px}#panel section>h3{margin-bottom:-6px}

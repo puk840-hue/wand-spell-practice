@@ -1,18 +1,20 @@
 // 미션 장면: 배경(방) 위에서 움직이는 것과 빛, 해결되는 모습.
-// f: 무대(stage3d)에 넘길 값을 돌려준다. t: 시각(초), s: 해결된 정도 0~1(d초 걸린다), st: 무대, m: 이번 판의 기억 { id: 맞힌 주문, t: 해결된 뒤 흐른 시간 }
-// over: 그 위에 캔버스로 덧그리는 것. amb: 장소의 소리, snd: [정도, 소리], beat: 값이 커질 때마다 beatSnd를 낸다
+// f: 무대(stage3d)에 넘길 값을 돌려준다. t: 시각(초), s: 해결된 정도 0~1(d초 걸린다), st: 무대, m: 이번 판의 기억 { id: 맞힌 주문, t: 해결된 뒤 흐른 시간, tip: 지팡이 끝, side: 손의 반대편 }
+// over: 그 위에 캔버스로 덧그리는 것. amb: 장소의 소리(hush: 해결되면 멎는다), pics: 미리 받아 둘 그림, snd: [정도, 소리], beat: 값이 커질 때마다 beatSnd를 낸다
 import { glow, clamp, mix, io } from './effects.js';
+import { SCENE2 } from './scenes2.js';
 const sin = Math.sin, cos = Math.cos, ss = (a, b, x) => io((x - a) / (b - a)), shake = (t, k = 1) => (sin(t * 41) + sin(t * 57 + 2)) * .5 * k;
 const at = (st, u, v) => st.pic(u, v), IH = st => st.H / st.cover()[1];          // 배경 그림 속 위치(0~1, 아래가 0) → 화면 px, 그림 높이
 const puff = (c, x, y, r, col, a) => glow(c, x, y, r, col, a);
 
 export const SCENE = {
-  fire: { room: 'fire', amb: 'amb_fire', d: 2.8, snd: [[.02, 'steam']], f(t, s, st, m) {
+  ...SCENE2,
+  fire: { room: 'fire', amb: 'amb_fire', hush: 1, d: 2.8, snd: [[.02, 'steam']], f(t, s, st, m) {
     const k = 1 - ss(.0, .62, s), ih = IH(st), hot = st.now?.hot || [], blaze = k > .01 ? hot.map(([u, v, h], i) => { const p = at(st, u, v), a = clamp(k * 1.5 - i * .07), H = h * ih * 1.62 * (.5 + .5 * a); return { x: p.x, y: p.y, w: H * .82, h: H, s: (i * .29) % 1, a }; }) : [], c = at(st, .47, .42);
     return { w: [1, .12 + .88 * k], key: .30 + .70 * k, blaze, lights: k > .02 ? [{ x: c.x, y: c.y, z: 2.2, col: '255,128,40', pow: 5 * k * (1 + .12 * sin(t * 11) + .1 * sin(t * 17.3)) }] : [], amb: k };
   }, over(c, t, s, st, W, H, U) { if (s <= 0 || s >= 1.01) return; const a = ss(.05, .4, s) * (1 - ss(.75, 1, s) * .75); c.save(); for (let i = 0; i < 16; i++) { const q = (t * .16 + i / 16) % 1, p = at(st, .36 + .26 * ((i * .37) % 1), .34 + q * .5), r = (.10 + .20 * q) * U; puff(c, p.x + sin(t * .7 + i) * .03 * U, p.y, r, '176,180,184', a * .20 * sin(q * Math.PI)); } c.restore(); } },
 
-  fall: { room: 'great', d: 4.4, beat: t => Math.floor(t / 5.2) * 3 + [1.1, 2.6, 4.1].filter(z => t % 5.2 > z).length, beatSnd: 'creak', f(t, s, st, m) {
+  fall: { room: 'great', pics: ['chandelier'], d: 4.4, beat: t => Math.floor(t / 5.2) * 3 + [1.1, 2.6, 4.1].filter(z => t % 5.2 > z).length, beatSnd: 'creak', f(t, s, st, m) {
     // 사슬이 끊어져 가는 샹들리에. 주문이 닿으면 공중에서 멈춘 뒤 천천히 내려앉는다
     const W = st.W, H = st.H, U = st.U, up = m.id === 'wingardium', q = t % 5.2, jerk = [1.1, 2.6, 4.1].reduce((k, z) => k + ss(z, z + .12, q), 0) * .035 - ss(4.75, 5.2, q) * .105, y0 = (.17 + jerk) * H, T0 = m.t || 0; let y = y0, r = sin(t * 2.1) * .045 + shake(t, .006), x = W * .5;
     if (s > 0 || m.t) { m.y0 ??= y0; const fall = up ? 0 : ss(0, .75, T0) ** 1.6 * .26, rest = up ? -.16 * ss(1, 4.2, T0) : .30 * ss(2.6, 6., T0); y = m.y0 + (fall + rest) * H + (T0 > .8 ? sin(t * 1.5) * .008 * U : 0); r = sin(t * 1.1) * .03 * Math.exp(-T0 * .25); } else m.y0 = undefined;
@@ -22,20 +24,20 @@ export const SCENE = {
 
   vine: { room: 'vine', amb: 'amb_pit', d: 2.8, snd: [[.02, 'vines']], f(t, s) { return { vines: 1 - ss(.02, .55, s), w: [1, 1 + .5 * s] }; },
     over(c, t, s, st, W, H, U) { const p = at(st, .5, .50), h = IH(st), k = .8 + .2 * sin(t * .7); c.save(); c.globalCompositeOperation = 'lighter'; puff(c, p.x, p.y, h * .30, '255,226,170', .34 * k); puff(c, p.x, p.y + h * .06, h * .16, '255,236,196', .55 * k); puff(c, p.x, p.y + h * .24, h * .34, '190,220,190', .12 * k); c.restore(); } },
-  door: { room: 'door', d: 3.4, f(t, s, st) {          // 자물쇠와 사슬이 떨어진 뒤 문이 열린다
+  door: { room: 'door', pics: ['lock'], d: 3.4, f(t, s, st) {          // 자물쇠와 사슬이 떨어진 뒤 문이 열린다
     const p = at(st, .5, .5), h = IH(st), k = ss(.02, .20, s), c = at(st, .5, .4); return { door: ss(.14, 1, s), w: [1, 1, 1 - .42 * ss(.3, 1, s)], sprites: s < .24 ? [{ name: 'lock', full: 1, x: p.x + sin(t * 47) * (s > 0 ? st.U * .003 * (1 - k) : 0), y: p.y + k * k * h * .62, h, rot: k * .16, a: 1 - ss(.15, .24, s), lit: .4 }] : [], lights: s > .1 ? [{ x: c.x, y: c.y, z: 3.2, col: '255,190,110', pow: .8 * ss(.2, 1, s) }] : [] };
   }, over(c, t, s, st, W, H, U) { if (s < .16) return; const k = ss(.16, .9, s), p = at(st, .5, .52), h = IH(st); c.save(); c.globalCompositeOperation = 'lighter'; puff(c, p.x, p.y, h * (.25 + .40 * k), '255,206,130', .40 * k); puff(c, p.x, p.y + h * .02, h * .26 * k, '255,240,206', .45 * k); c.restore(); } },
   glasses: { room: 'glasses', d: 2.2, f(t, s) { return { clip: { name: 'fix', f: ss(.02, .9, s) } }; } },
   letter: { room: 'letter', d: 3, f(t, s) { return { clip: { name: 'ink', f: 0, a: ss(.0, .95, s), wipe: 1 } }; } },
-  boggart: { room: 'boggart', amb: 'amb_bogg', d: 5, f(t, s, st) {
+  boggart: { room: 'boggart', pics: ['funny'], amb: 'amb_bogg', hush: 1, d: 5, f(t, s, st) {
     const pop = ss(.10, .16, s), U = st.U, k = IH(st); if (s <= 0) return { clip: { name: 'idle', f: t * 5.2 + sin(t * 1.7) * .8, loop: 1 } };
     const p = at(st, .5, .02), b = Math.abs(sin(t * 4.2)), x = p.x + sin(t * 1.25) * .13 * U * ss(.2, .5, s); return { clip: { name: 'idle', f: t * 9, loop: 1, a: 1 - pop }, sprites: pop > .02 ? [{ name: 'funny', x, y: p.y - b * .035 * U, h: k * .92 * (.55 + .45 * io(pop)) * (1 + .03 * sin(t * 8.4)), f: (t * 3.2) % 2, loop: 1, piv: [.5, 0], rot: sin(t * 2.1) * .07, a: pop, lum: .95, lit: .25 }] : [], lights: [{ x: p.x, y: st.H * .4, z: 1.7, col: '255,190,225', pow: 2.4 * pop * (1 - ss(.3, .9, s)) }] };
   } },
-  scream: { room: 'scream', amb: 'amb_scream', d: 2.4, f(t, s, st) {
+  scream: { room: 'scream', pics: ['lady'], amb: 'amb_scream', hush: 1, d: 2.4, f(t, s, st) {
     const [[u0, v0], [u1, v1]] = st.now?.canvas || [[.4, .3], [.6, .8]], a = at(st, (u0 + u1) / 2, v0), b = at(st, u1, v1), k = 1 - ss(.12, .45, s), cry = k * (.72 + .28 * sin(t * 9) * sin(t * 5.3)), j = shake(t, st.U * .0022 * k);
     return { sprites: [{ name: 'lady', x: a.x + j, y: a.y + 1, h: (a.y - b.y) * 1.01 + 2, stretch: (b.x - a.x) * 2.02 + 2, f: cry * 3, piv: [.5, 0], lum: .50, lit: .07, tint: [1.04, .96, .86] }], k, mouth: { x: a.x + j, y: a.y - (a.y - b.y) * .52, h: a.y - b.y } };
   }, over(c, t, s, st, W, H, U, o) { if (o.k < .02) return; c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 4; i++) { const q = (t * .85 + i / 4) % 1, r = (.10 + q * .62) * U; c.strokeStyle = `rgba(255,214,178,${.20 * o.k * (1 - q) * Math.min(1, q * 6)})`; c.lineWidth = U * .010 * (1 - q * .5); c.beginPath(); for (let j = 0; j <= 72; j++) { const a = j / 72 * 6.2832, k = r * (1 + .030 * sin(a * 14 + t * 21 + i)); c[j ? 'lineTo' : 'moveTo'](o.mouth.x + cos(a) * k, o.mouth.y + sin(a) * k * .9); } c.stroke(); } c.restore(); } },
-  troll: { room: 'troll', amb: 'amb_drip', d: 4.2, snd: [[.50, 'bonk'], [.60, 'fall']], beat: t => Math.floor((t + 6.6) / 8), beatSnd: 'roar', f(t, s, st, m) {
+  troll: { room: 'troll', pics: ['trollidle', 'trollfall', 'club'], amb: 'amb_drip', d: 4.2, snd: [[.50, 'bonk'], [.60, 'fall']], beat: t => Math.floor((t + 6.6) / 8), beatSnd: 'roar', f(t, s, st, m) {
     const U = st.U, F = at(st, .5, .045), h = IH(st) * .88, V0 = .0845, A = st.sprites.trollidle?.got, B = st.sprites.trollfall?.got; if (!A || !B) for (const k of ['trollidle', 'trollfall', 'club']) st.sprite(k);
     const x = F.x + (s > 0 ? 0 : sin(t * 2.2) * .012 * U), fi = s > 0 ? m.fz ??= t * 3 : t * 3; if (s <= 0) m.fz = undefined;
     const H = A?.hand || [[.19, .94]], q = ((fi % H.length) + H.length) % H.length, i = Math.floor(q), hp = [0, 1].map(k => mix(H[i][k], H[(i + 1) % H.length][k], q - i)), place = ([u, v]) => ({ x: x + (u - .5) * h, y: F.y - (v - V0) * h });
@@ -44,7 +46,7 @@ export const SCENE = {
     const club = { name: 'club', x: cx, y: cy, h: ch, rot: cr, piv: [.5, mix(.15, .5, over)], lum: .9, lit: .35 }, body = s < .52 ? { name: 'trollidle', f: fi, loop: 1 } : { name: 'trollfall', f: dn ** 1.4 * ((B?.n || 5) - 1) }; Object.assign(body, { full: 1, x: x + (s > .5 && s < .54 ? shake(t, .01 * U) : 0), y: F.y, h, piv: [.5, V0], lum: .95, lit: .3, tint: [.95, 1, .92] });
     return { sprites: s < .30 ? [club, body] : [body, club], foot: F, dn: s, top };
   }, over(c, t, s, st, W, H, U, o) { const k = clamp((s - .72) / .28); if (k > 0 && k < 1) for (let i = 0; i < 14; i++) puff(c, o.foot.x + (i - 6.5) * .085 * U * (1 + k), o.foot.y - (.02 + .07 * k) * U, (.08 + .12 * k) * U, '170,164,150', .26 * (1 - k)); const z = clamp((s - .5) / .1); if (z > 0 && z < 1) { c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28 + t * 3; puff(c, o.top.x + cos(a) * .16 * U * z, o.top.y - .04 * U + sin(a) * .05 * U, .02 * U, '255,225,130', 1 - z); } c.restore(); } } },
-  dementor: { room: 'dementor', amb: 'amb_wind', d: 4, snd: [[.2, 'flee']], f(t, s, st, m) {
+  dementor: { room: 'dementor', pics: ['wraith'], amb: 'amb_wind', hush: 1, d: 4, snd: [[.2, 'flee']], f(t, s, st, m) {
     const U = st.U, ih = IH(st), away = ss(.22, .85, s), P = [[.50, .60, .62, 0, .22], [.24, .56, .44, 2.1, .48], [.77, .57, .40, 4.4, .55]], c = at(st, .5, .5);
     return { w: [1, 2.1 * ss(.05, .4, s) * (1 - .55 * ss(.8, 1, s))], sprites: away < 1 ? P.map(([u, v, h, p, mist], i) => { const q = at(st, u, v), n = 1 + .10 * sin(t * .32 + p) * (1 - away), d = (u - .5) * 2 || .4; return { name: 'wraith', x: q.x + sin(t * .45 + p) * .035 * U + d * away * .5 * U, y: q.y + sin(t * .8 + p) * .022 * U - away * .34 * U, h: h * ih * n * (1 - .35 * away), f: t * 3.4 + p * 2, loop: 1, rot: sin(t * .5 + p) * .035 - d * away * .5, flip: i === 1, lum: .62, lit: .42, mist: mist * (.75 + .25 * sin(t * .3 + p)), fog: [.022, .042, .075], wave: .012 + .03 * away, melt: away }; }).reverse() : [], lights: s > 0 ? [{ x: c.x, y: c.y, z: 4, col: '170,210,255', pow: 7 * ss(.05, .4, s) * (1 - ss(.75, 1, s)) }] : [], frost: 1 - away };
   }, over(c, t, s, st, W, H, U, o) { if (o.frost <= 0) return; const g = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .42, W / 2, H / 2, Math.hypot(W, H) * .56); g.addColorStop(0, 'rgba(190,220,245,0)'); g.addColorStop(1, `rgba(190,220,245,${.20 * o.frost * (.85 + .15 * sin(t * .8))})`); c.fillStyle = g; c.fillRect(0, 0, W, H); for (let i = 0; i < 10; i++) { const q = (t * .035 + i * .137) % 1.2 - .1; puff(c, q * W, H * (.60 + .06 * sin(i * 2.4 + t * .2)), (.22 + .08 * sin(i)) * U, '150,180,215', .055); } } },

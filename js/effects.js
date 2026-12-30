@@ -23,12 +23,12 @@ const FX = {
     c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
     c.save(); c.beginPath(); c.arc(x, y, r * .985, 0, TAU); c.clip();
     for (let i = 0; i < 22; i++) { const q = i / 22, yy = y + (q * 2 - 1) * r, w = Math.sqrt(Math.max(0, 1 - (q * 2 - 1) ** 2)) * r; c.strokeStyle = `rgba(170,225,255,${a * (.05 + .11 * Math.max(0, Math.sin(t * 2.2 + i * 1.7)))})`; c.lineWidth = (.004 + .010 * Math.abs(Math.sin(i * 2.3 + t))) * u; c.beginPath(); for (let j = 0; j <= 24; j++) { const z = j / 24 * 2 - 1; c[j ? 'lineTo' : 'moveTo'](x + z * w, yy + Math.sin(z * 5 + t * 1.6 + i) * .014 * u + z * z * .05 * u * (q - .5)); } c.stroke(); }     // 물결처럼 흐르는 빛무늬
-    const v = t - 1.4; if (v > 0) for (let i = 0; i < 4; i++) { const q = v * 1.1 - i * .13; if (q > 0 && q < 1) ring(c, hx, hy, q * r * 1.9, .014 * u * (1 - q), `rgba(215,240,255,${(1 - q) * .8 * a})`, .012, 8, t * 5); } c.restore();
+    const v = e.bare ? 0 : t - 1.4; if (v > 0) for (let i = 0; i < 4; i++) { const q = v * 1.1 - i * .13; if (q > 0 && q < 1) ring(c, hx, hy, q * r * 1.9, .014 * u * (1 - q), `rgba(215,240,255,${(1 - q) * .8 * a})`, .012, 8, t * 5); } c.restore();
     c.lineCap = 'round'; c.strokeStyle = `rgba(255,255,255,${.5 * a})`; c.lineWidth = .012 * u; c.beginPath(); c.arc(x, y, r * .90, 3.6, 4.35); c.stroke(); c.lineWidth = .007 * u; c.beginPath(); c.arc(x, y, r * .86, 4.5, 4.66); c.stroke();
     // 날아온 주문이 방패에 부딪혀 튕겨 나간다
-    const b = (t - .9) / .5; if (b > 0 && b < 1) { const bx = mix(W * 1.05, hx, b), by = mix(-.05 * H, hy, b); for (const [w, q] of [[.030, .25], [.012, .9]]) { c.strokeStyle = `rgba(255,95,70,${q})`; c.lineWidth = w * u; c.beginPath(); c.moveTo(bx, by); c.lineTo(bx + .13 * u, by - .13 * u); c.stroke(); } glow(c, bx, by, .10 * u, '255,90,70', .9); }
+    const b = e.bare ? 0 : (t - .9) / .5; if (b > 0 && b < 1) { const bx = mix(W * 1.05, hx, b), by = mix(-.05 * H, hy, b); for (const [w, q] of [[.030, .25], [.012, .9]]) { c.strokeStyle = `rgba(255,95,70,${q})`; c.lineWidth = w * u; c.beginPath(); c.moveTo(bx, by); c.lineTo(bx + .13 * u, by - .13 * u); c.stroke(); } glow(c, bx, by, .10 * u, '255,90,70', .9); }
     if (b >= 1) burst(e, 'hit', 70, sparks(e, hx, hy, .9, ['255,120,90', '200,240,255', '255,235,220'], .9)); move(e, .4, 1.5); dots(e);
-  }, s(e) { const { W, H, u, t, k } = e, a = fade(k, .05, .25), b = clamp((t - .9) / .5); return { lights: [lamp3(W / 2, H * .48, '120,190,255', 2.4 * a, 1.7), b > 0 && b < 1 ? lamp3(mix(W * 1.05, W / 2 + .3 * u, b), mix(0, H * .3, b), '255,90,65', 3) : lamp3(W / 2 + .3 * u, H * .48 - .3 * u, '255,150,120', 9 * hit(t, 1.4, 5))] }; } },
+  }, s(e) { const { W, H, u, t, k } = e, a = fade(k, .05, .25), b = clamp((t - .9) / .5); return { lights: [lamp3(W / 2, H * .48, '120,190,255', 2.4 * a, 1.7), e.bare ? null : b > 0 && b < 1 ? lamp3(mix(W * 1.05, W / 2 + .3 * u, b), mix(0, H * .3, b), '255,90,65', 3) : lamp3(W / 2 + .3 * u, H * .48 - .3 * u, '255,150,120', 9 * hit(t, 1.4, 5))].filter(Boolean) }; } },
   stupefy: { d: 2.2, f(e) {
     const { ctx: c, u, t, g, k } = e; if (t < .75) beam(e, t / .75, '255,50,40');
     if (t > .35) burst(e, 'b', 110, sparks(e, g.x, g.y, 1.2, ['255,60,45', '255,150,120', '255,30,60', '255,225,190'], 1.3));
@@ -90,9 +90,10 @@ const FX = {
     return { lights: [lamp3(g.x, g.y, '255,214,120', 1 + 6 * hit(t, .8, 1.7))], sprites: e.bare ? [] : [{ ...base, name: 'shackle', x: g.x + j - w * .1755, y: g.y - h * .04 - op * .045 * u, piv: [.3245, .54], rot: op * .42 }, { ...base, name: 'padlock', x: g.x + j, y: g.y, piv: [.5, .5] }] };
   } },
   locomotor: { d: 4.6, pics: ['chest'], f(e) {
-    const { ctx: c, u, t, k, tip } = e, q = e.s.at; if (!q) return; c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 3; i++) { c.strokeStyle = `rgba(206,170,255,${.22 * fade(k)})`; c.lineWidth = (.010 - i * .003) * u; c.beginPath(); for (let j = 0; j <= 20; j++) { const z = j / 20, s = Math.sin(z * Math.PI) * .03 * u * Math.sin(t * 6 + z * 9 + i * 2); c[j ? 'lineTo' : 'moveTo'](mix(tip.x, q.x, z) + s, mix(tip.y, q.y - .1 * u, z) + s); } c.stroke(); }
+    const { ctx: c, u, t, k, tip } = e, q = e.bare ? { x: e.g.x, y: e.g.y - .2 * u * io(t / 3) } : e.s.at; if (!q) return; c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 3; i++) { c.strokeStyle = `rgba(206,170,255,${.22 * fade(k)})`; c.lineWidth = (.010 - i * .003) * u; c.beginPath(); for (let j = 0; j <= 20; j++) { const z = j / 20, s = Math.sin(z * Math.PI) * .03 * u * Math.sin(t * 6 + z * 9 + i * 2); c[j ? 'lineTo' : 'moveTo'](mix(tip.x, q.x, z) + s, mix(tip.y, q.y - .1 * u, z) + s); } c.stroke(); }
     spawn(e, 50, () => ({ x: q.x + rnd(-.18, .18) * u, y: q.y + .13 * u, vx: rnd(-.05, .05) * u, vy: rnd(.02, .14) * u, l: .9, r: rnd(.003, .008) * u, c: '205,165,255' })); move(e); dots(e, fade(k, .05, .15));
   }, s(e) {
+    if (e.bare) return { lights: [lamp3(e.g.x, e.g.y, '190,150,255', 2 * fade(e.k))] };
     const { W, H, u, t, tip } = e, q = e.s.at ||= { x: -.25 * W, y: H * .82 }, tx = t < 3.4 ? tip.x : W * 1.4, ty = t < 3.4 ? clamp(tip.y + .2 * u, .3 * H, .84 * H) : H * .5, px = q.x; q.x += (tx - q.x) * (1 - Math.exp(-2.4 * e.dt)); q.y += (ty - q.y) * (1 - Math.exp(-2 * e.dt)); const v = (q.x - px) / Math.max(e.dt, .001) / W, y = q.y + Math.sin(t * 3) * .012 * u;
     return { lights: [lamp3(q.x, y + .12 * u, '190,150,255', 2 * fade(e.k))], sprites: [{ name: 'chest', x: q.x, y, h: .36 * u, rot: -clamp(v * .5, -.3, .3), lum: .6, lit: .3 }] };
   } },

@@ -10,8 +10,9 @@ import { MISSIONS } from './missions.js';
 import { SCENE } from './scenes.js';
 import { my, setWand, get, PARTS, PRESETS } from './wand.js';
 import { store } from './store.js';
-import { S, NEED, inp, ready, voiceOn, mission, playing, acting, has, left, full, year, todo, answers, open, nextMission } from './state.js';
+import { S, NEED, inp, ready, voiceOn, mission, playing, acting, has, left, full, year, todo, answers, open, nextMission, quest, task, PASS_AT } from './state.js';
 import { draw as deal, clash, ROUND, SOUNDS } from './bank.js';
+import { deal as paper } from './exam.js';
 import { draw, drawMute, lit, narrow, page, recErr, sift, toTop, unfold } from './ui.js';
 import { t as text, lang, setLang, chosen, art } from './lang.js';
 import { download, read } from './saves.js';
@@ -23,7 +24,6 @@ const BEAM = ['stupefy', 'expelliarmus', 'incendio', 'aguamenti'];
 // 거의 곧은 동작인지. 카메라에서는 지팡이를 옮기기만 해도 이런 모양이 나오므로 조심해서 받아들인다
 const straight = id => { const p = byId[id].pts; let L = 0; for (let i = 1; i < p.length; i++) L += Math.hypot(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y); return Math.hypot(p[p.length - 1].x - p[0].x, p[p.length - 1].y - p[0].y) > L * .93; };
 const LAND = { aguamenti: .5, incendio: .5, lumos: .4, wingardium: .6, alohomora: .8, reparo: .5, riddikulus: .45, revelio: .5, silencio: .5, patronum: 1.2, ventus: .6, scourgify: .7, accio: .5, reducio: .6, engorgio: .6, avis: .9, herbivicus: .7, flipendo: .3, descendo: .6, tarantallegra: .5, reducto: .42, pointme: 1.2, ascendio: .4, bombarda: .5, ebublio: .5, furnunculus: .4, metelojinx: 1.1, meteolojinx: .9, tergeo: .5, cistem: .8, reparifarge: 1.2, titillando: .45, mimblewimble: .5, locomotorwibbly: .45, salviohexia: .7, specialis: .9 };   // 주문이 장면에 닿기까지 걸리는 시간(초)
-const HUSHED = ['fire', 'boggart', 'scream', 'dementor'];          // 해결하면 장소의 소리도 멎는 미션
 const VOICE_WAIT = 2800, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pick = a => a[Math.floor(Math.random() * a.length)], shuffle = a => a.map(v => [Math.random(), v]).sort((p, q) => p[0] - q[0]).map(p => p[1]);
 
@@ -49,12 +49,14 @@ function setGate() {
 }
 
 /* ---------- 장소: 방, 음악, 둘레의 소리 ---------- */
-const roomOf = () => S.view === 'intro' ? 'gate' : S.view === 'home' || S.view === 'quiz' ? 'great' : S.view === 'mission' ? (playing() ? SCENE[mission().id].room : 'great') : 'hall';
+const roomOf = () => S.view === 'intro' ? 'gate' : ['home', 'quiz', 'exam'].includes(S.view) ? 'great' : S.view === 'mission' ? (playing() ? SCENE[mission().id].room : 'great') : 'hall';
+const needs = SC => { for (const n of SC.pics || []) stage.sprite(n).catch?.(() => {}); };          // 장면이 바뀌는 순간에 끊기지 않도록 그림을 미리 받는다
 function place() {
   const r = roomOf(); if (stage && stage.want !== r) stage.enter(r).catch(e => { console.warn(r, e); });
   if (S.view === 'intro') return; const M = playing() && SCENE[mission().id];
-  A.music(S.view === 'home' ? 'theme' : M ? 'quest' : 'study'); A.ambience(M ? M.amb || 'amb_hall' : 'amb_hall', M?.amb ? .55 : .35);
-  const nx = M ? nextMission() : -1; if (nx >= 0 && stage) setTimeout(() => stage.clip(SCENE[MISSIONS[nx].id].room).catch(() => {}), 2500);
+  if (M && stage) needs(M);
+  A.music(S.view === 'home' ? 'theme' : M || S.view === 'exam' ? 'quest' : 'study'); A.ambience(M ? M.amb || 'amb_hall' : 'amb_hall', M?.amb ? .55 : .35);
+  const nx = M ? nextMission() : -1; if (nx >= 0 && stage) setTimeout(() => { const n = SCENE[MISSIONS[nx].id]; stage.clip(n.room).then(() => needs(n)).catch(() => {}); }, 2500);
 }
 
 /* ---------- 시전과 판정 ---------- */
@@ -66,7 +68,7 @@ function onEnd(pts) {
   if (L < .25 || pts.length < 6) { S.soft = inp() === 'touch' ? text.live.bigDraw : text.live.bigSwing; caster.pause(now, 300); return; }
   let good, near = null, idle = false;
   if (S.view === 'practice') { const j = judge(pts, S.spell.id); good = j.shape && j.dir; }
-  else { near = aimAt(pts); good = !!near.id; idle = inp() !== 'touch' && (!good || (straight(near.id) && !mission().ans.includes(near.id))); }
+  else { near = aimAt(pts); good = !!near.id; idle = inp() !== 'touch' && (!good || (straight(near.id) && !quest().ans.includes(near.id))); }
   wait = { pts, near, idle, until: now + (!voiceOn() ? 0 : idle ? 500 : good ? VOICE_WAIT : 900) }; mark = { pts, ok: null };
   settle(now);
 }
@@ -97,15 +99,15 @@ function celebrate() {
   reveal(s, from, () => { if (S.news !== n) return; n.on = true; draw(); reach('.won + .row .go'); if (n.y) { A.sfx('solve', { vol: .8 }); toast(text.school.done(n.y), '#ffd98a'); } sync(); });
   return true;
 }
-// 미션에서 그린 동작이 어떤 주문인지: 이 상황에 맞는 주문으로도 볼 수 있으면 그 주문으로 받아 준다. 닮은 동작이 많기 때문이다
+// 미션이나 시험에서 그린 동작이 어떤 주문인지: 이 상황에 맞는 주문으로도 볼 수 있으면 그 주문으로 받아 준다. 닮은 동작이 많기 때문이다
 // 그다음은 획득한 주문 가운데 가장 가까운 것. 아직 모르는 주문이면 lack에 담는다
 function aimAt(pts) {
-  const fit = a => { const j = judge(pts, a); return j.shape && j.dir; }, id = answers(mission()).find(fit); if (id) return { id };
+  const fit = a => { const j = judge(pts, a); return j.shape && j.dir; }, id = answers(quest()).find(fit); if (id) return { id };
   const L = classify(pts).filter(q => q.d < PASS), mine = L.find(q => has(q.id) && byId[q.id].year); return mine ? { id: mine.id } : { id: null, lack: L[0]?.id };
 }
 const lacking = id => byId[id].year ? text.mission.unlearned(byId[id].title) : text.mission.dark(byId[id].title);
 function settleMission(now, end) {
-  const m = mission(), said = voice.texts, near = wait.near; let id;
+  const m = quest(), said = voice.texts, near = wait.near; let id;
   if (voiceOn()) {
     id = answers(m).find(a => matchVoice(said, a).ok); const other = id ? null : matchVoice(said, m.ans[0]).best;
     if (other && (end || !m.ans.some(a => holds(a, other)))) id = other;          // 정답의 앞부분만 받아 적힌 것일 수 있으면 끝까지 기다린다
@@ -122,6 +124,7 @@ function settleMission(now, end) {
     if (!near.id) { S.note = near.lack ? lacking(near.lack) : text.mission.unknown; return done(false, now, 1200); }
     id = near.id;
   }
+  if (task()) { done(true, now, 600); examMark(id); cast(id); return; }
   const hit = m.ans.includes(id);
   S.note = hit ? '' : off(m, id);
   if (hit) S.fixing = true;
@@ -144,7 +147,7 @@ const SPARK = { light: '255,236,170', elem: '255,150,70', fight: '255,96,72', gu
 const target = (id, o) => fx.to(id, W, H) || (BEAM.includes(id) ? { x: o.x < W / 2 ? W * .7 : W * .3, y: H * .34 } : { x: W / 2, y: H / 2 });
 function solve() {
   const m = mission(), n = Math.max(1, { beg: 1, mid: 2, cam: 2, adv: 3 }[S.mode] - S.hint); S.fixing = false; S.fix = 1; A.sfx('solve', { vol: .8 });
-  S.solved[m.id] = Math.max(S.solved[m.id] || 0, n); store.set('solved', S.solved); draw(); reach('[data-act=mnext]');
+  S.solved[m.id] = Math.max(S.solved[m.id] || 0, n); store.set('solved', S.solved); draw(); reach('.done + .row .go');
 }
 /* ---------- 초급: 보기에서 고르기 ---------- */
 // 고른 주문의 동작을 화면 속 손이 대신 그린 뒤 발동한다. 목소리는 동작과 함께 시작한다
@@ -172,6 +175,22 @@ function setOpts() {
 function choose(id) {
   if (busy() || S.fixing || S.fix) return; const m = mission(), hit = m.ans.includes(id); S.note = ''; if (!has(id)) { S.out.push(id); S.note = lacking(id); A.sfx('miss', { vol: .7 }); draw(); return; }
   if (hit) S.fixing = true; else S.out.push(id); draw(); perform(id, () => { if (!hit) { S.note = off(m, id); draw(); } cast(id, true, hit, true); });
+}
+/* ---------- 학년 시험 ---------- */
+function examStart() { S.x = { ...S.x, on: 'play', list: paper(S.x.y), i: 0, won: false }; examShow(); }
+function examShow() { S.note = ''; go(); for (const q of S.x.list.slice(S.x.i, S.x.i + 2)) warm(q.id); }
+// 한 문제에 답은 한 번뿐이다. 알아볼 수 없는 동작은 여기까지 오지 않는다
+function examMark(id) { const q = task(); q.pick = id; q.ok = q.ans.includes(id); S.note = ''; A.sfx(q.ok ? 'star' : 'miss', { vol: .75 }); draw(); reach('[data-act=xnext]'); }
+function examPick(id) { if (busy() || task()?.pick !== null) return; examMark(id); perform(id, () => cast(id, false, false, true)); }
+function examNext() {
+  const X = S.x; if (!task() || task().pick === null) return; if (X.i + 1 < X.list.length) { X.i++; return examShow(); }
+  const n = X.list.filter(q => q.ok).length; X.on = 'end'; X.won = n >= PASS_AT; X.t = 0; S.pass[X.y] = Math.max(S.pass[X.y] || 0, n); store.set('exam', S.pass); go(); A.sfx(X.won ? 'medal' : 'page', { vol: .9 });
+}
+// 합격하면 메달이 위에서 내려와 흔들리다 멈춘다
+function medal(o, dt) {
+  const X = S.x, t = X.t += dt, f = calm ? 1 : clamp(t / .9), z = 1 - (1 - f) ** 3, h = Math.min(H * .74, W * .92), sw = calm ? 0 : Math.exp(-Math.max(0, t - .7) * .55) * Math.sin((t - .7) * 3.1) * .16 * f + Math.sin(t * 1.1) * .010;
+  o.lights.push({ x: W * .30, y: H * .30, z: 1.5, col: '255,214,150', pow: 1.1 * f }); o.sprites.push({ name: 'medal', x: W / 2, y: -h * 1.04 * (1 - z) - h * .02, h, f: X.y - 1, piv: [.5, 1], rot: sw, lum: .72, lit: .4 });
+  if (!calm && t > .8 && t < 5) for (let i = 0; i < 2; i++) if (motes.length < 160 && Math.random() < .55) { const a = Math.random() * 6.283, r = h * .30; motes.push({ x: W / 2 + Math.cos(a) * r, y: h * .66 + Math.sin(a) * r, vx: Math.cos(a) * U * .05, vy: Math.sin(a) * U * .05 - U * .04, a: 0, l: .8 + Math.random(), r: (.003 + Math.random() * .005) * U }); }
 }
 /* ---------- 퀴즈 ---------- */
 const now3 = () => S.z.list[S.z.i];
@@ -273,14 +292,14 @@ function status(now) {
   const L = text.live; if (S.view === 'intro') return ''; if (S.busy) return text.cam[S.busy]; if (S.calib) return S.picked ? L.calib2 : L.calib;
   if (flash) { if (now < flash.until) return flash.msg; flash = null; }
   if (S.view === 'book' && S.open) return text.book.still;
-  if (S.view === 'practice' && S.step === 'demo') return ''; if (busy() || S.fix || showing()) return '';
+  if (S.view === 'practice' && S.step === 'demo') return ''; if (busy() || (S.view === 'mission' && S.fix) || showing()) return '';
   if (S.view === 'setup') return S.ready && camOn() ? (tip ? L.seen : L.lost) : '';
   if (!acting()) return ''; if (wait) return wait.idle ? '' : L.wait;
   if (S.soft && caster.state !== 'cast') return S.soft;
-  if (inp() === 'touch') return drawing ? L.drawing : S.view === 'mission' ? L.drawHere : L.drawDot;
+  if (inp() === 'touch') return drawing ? L.drawing : S.view === 'practice' ? L.drawDot : L.drawHere;
   if (caster.state === 'pause') return ''; if (!tip) return L.lost;
   if (caster.state === 'cast') return L.cast; if (caster.state === 'armed') return voiceOn() ? L.armedV : L.armed;
-  return S.view === 'mission' ? L.holdAny : L.holdDot;
+  return S.view === 'practice' ? L.holdDot : L.holdAny;
 }
 const rest = () => { const s = my.hand === 'left' ? -1 : 1; return S.view === 'intro' ? { x: (W / 2 + Math.sin(clock * .45) * W * .26) / U, y: H * (.52 + .03 * Math.sin(clock * .9)) / U } : S.view === 'wand' ? { x: (W / 2 + s * U * .02) / U + Math.sin(clock * .8) * .01, y: H * .66 / U + Math.sin(clock * 1.3) * .008 } : { x: (W / 2 + s * U * .1) / U + Math.sin(clock * 1.1) * .012, y: H * .5 / U + Math.sin(clock * 1.7) * .012 }; };
 // 지팡이 끝이 있어야 할 곳. 카메라나 손으로 그리는 점이 먼저고, 없으면 시범이나 쉬는 자세를 따른다
@@ -334,12 +353,13 @@ function step(now, dt) {
   power += ((casting ? 1.7 : shown ? 1.1 : S.view === 'intro' ? 1.5 : .65) - power) * (1 - Math.exp(-dt * 5)); const fl = 1 + .06 * Math.sin(clock * 13) + .05 * Math.sin(clock * 31);
   o.lights.push({ ...P, z: 1.15, col: ray(), pow: power * fl, ...(e?.tip ? { col: e.tip.col, pow: e.tip.pow, z: e.tip.z || 1.15 } : {}) });
   if (e) { o.ex = e.ex ?? 1; o.lights.push(...e.lights || []); }
-  if (stage && !calm && (e?.cam || swung)) { swung = !!e?.cam; const [z, x, y] = e?.cam || [1, .5, .5]; stage.zoom = z; stage.focus = [x, y]; }          // 시점이 움직이는 효과
   if (SC) {
     if (S.fixing) { if (fx.now && fx.now.t > S.mem.at) S.vis = Math.min(1, S.vis + dt / SC.d); } else if (S.fix) S.vis = Math.min(1, S.vis + dt / SC.d); if (S.vis > 0) S.mem.t = (S.mem.t || 0) + dt;
-    if (inRoom && stage.now.name === SC.room) { over = SC.f(clock, S.vis, stage, S.mem); for (const k of ['w', 'clip', 'vines', 'door', 'key']) if (over[k] !== undefined) o[k] = over[k]; o.lights.push(...over.lights || []); o.sprites.push(...over.sprites || []); o.blaze.push(...over.blaze || []); noises(SC); }
+    if (inRoom && stage.now.name === SC.room) { S.mem.tip = P; S.mem.side = fx.side; over = SC.f(clock, S.vis, stage, S.mem); o.ex *= over.ex ?? 1; for (const k of ['w', 'clip', 'vines', 'door', 'key']) if (over[k] !== undefined) o[k] = over[k]; o.lights.push(...over.lights || []); o.sprites.push(...over.sprites || []); o.blaze.push(...over.blaze || []); noises(SC); }
   }
   if (e) { o.sprites.push(...e.sprites || []); o.blaze.push(...e.blaze || []); }
+  if (S.view === 'exam' && S.x.on === 'end' && S.x.won) medal(o, dt);
+  const cam3 = over?.cam || e?.cam; if (stage && !calm && (cam3 || swung)) { swung = !!cam3; const [z, x, y] = cam3 || [1, .5, .5]; stage.zoom = z; stage.focus = [x, y]; }          // 시점이 움직이는 장면과 효과
   veil.classList.toggle('dark', S.view === 'intro' && gateAt === null); if (S.view === 'intro') gateStep(dt, o, P); else veiled = Math.max(0, veiled - dt * 1.1);
   if (S.view === 'wand') o.show = { x: W / 2, y: H * .26, len: Math.min(W * .84, H * 1.2), rot: Math.PI / 2 - .10 };
   if (S.view === 'practice' && S.step === 'trace') o.ex *= .82; loadDim += ((inRoom || !stage?.now ? 1 : .2) - loadDim) * (1 - Math.exp(-dt * 7)); o.ex *= loadDim;
@@ -354,7 +374,7 @@ function step(now, dt) {
     if (playing() && S.hint >= 3 && !S.fix) { const z = U * .32, x = my.hand === 'left' ? W - z - U * .05 : U * .05, y = U * .10, d = { x: x + z * .16, y: y + z * .15, s: z * .68 }, h = byId[answers(mission())[0]]; c.fillStyle = 'rgba(20,11,5,.80)'; c.beginPath(); c.roundRect(x, y, z, z, 6); c.fill(); c.strokeStyle = '#b8872f'; c.lineWidth = 2; c.stroke(); demo(c, h, d, clock, demoAt(h, d, clock)); }
   }
   if (chant) { const z = (now - chant.t0) / 1000 / chant.d; lit(z); if (z > 1.25) chant = null; }
-  if (live && !glass && !beg && (playing() || S.view === 'practice')) {
+  if (live && !glass && !beg && (playing() || task() || S.view === 'practice')) {
     const A = cam.videoHeight / cam.videoWidth, m = U * .032, room = S.view === 'practice' ? Math.max((W - b.s) / 2 + b.s * .05 - m, (H * .47 - b.s / 2 - m) / A) : W,      // 안내선 옆이나 아래의 빈자리에 맞춘다
       w = Math.min(W * .26, 210, room), h = w * A, x = my.hand === 'left' ? W - w - m : m, y = H - h - m; c.save(); c.shadowColor = 'rgba(0,0,0,.7)'; c.shadowBlur = 14; c.fillStyle = '#1a0f07'; c.fillRect(x - 5, y - 5, w + 10, h + 10); c.restore(); mirror(x, y, w, h); const g = c.createLinearGradient(x, y, x + w, y + h); g.addColorStop(0, '#f3d488'); g.addColorStop(.45, '#8a5f1d'); g.addColorStop(.6, '#e2b75c'); g.addColorStop(1, '#6d4714'); c.strokeStyle = g; c.lineWidth = 5; c.strokeRect(x - 2.5, y - 2.5, w + 5, h + 5);
     if (color.last && inp() === 'sticker' && tip) { c.strokeStyle = '#ff9a4d'; c.lineWidth = 2; c.beginPath(); c.arc(x + color.last.x * w, y + color.last.y * h, 7, 0, 7); c.stroke(); }
@@ -381,7 +401,7 @@ function tipGlow(c, x, y, k) { const f = 1 + .06 * Math.sin(clock * 17) + .05 * 
 function noises(SC) {
   const m = S.mem; if (SC.beat) { const n = SC.beat(clock); if (m.beat !== undefined && n > m.beat && !S.fixing && !S.fix) A.sfx(SC.beatSnd, { vol: .8 }); m.beat = n; }
   m.said ||= {}; (SC.snd || []).forEach(([z, f], i) => { if (S.vis > z && !m.said[i]) { m.said[i] = 1; A.sfx(f); } });
-  if (S.vis > .3 && !m.said.hush && HUSHED.includes(mission().id)) { m.said.hush = 1; A.ambience(null); }
+  if (SC.hush && S.vis > .3 && !m.said.hush) { m.said.hush = 1; A.ambience(null); }
 }
 // 지팡이 그림은 무대에서 한 장씩 그려 채운다
 function pictures() { if (!stage?.thumb) return; for (const i of panel.querySelectorAll('img[data-wand]:not([src])')) { const w = i.dataset.wand === 'my' ? my : PRESETS[+i.dataset.wand], had = stage.kept?.(w), u = had || stage.thumb(w); if (u) i.src = u; if (!had) return; } }          // 그려 둔 것은 한꺼번에, 새 그림은 한 화면에 하나씩
@@ -409,6 +429,7 @@ const ACT = {
   // 다음 주문: 같은 학년에서 아직 획득하지 않은 것부터
   after() { if (celebrate()) return; const L = left(S.spell.year), i = SPELLS.indexOf(S.spell), s = L.find(q => SPELLS.indexOf(q) > i) || L[0] || todo() || SPELLS[(i + 1) % SPELLS.length]; ACT.spell(s.id); },
   enter(y) { const L = MISSIONS.map((m, i) => i).filter(i => MISSIONS[i].y === +y && open(MISSIONS[i])), i = L.find(i => !S.solved[MISSIONS[i].id]) ?? L[0]; if (i >= 0) S.m = i; show('mission'); },
+  exam(y) { S.x = { on: 'home', y: +y, list: [], i: 0 }; stage?.sprite('medal'); show('exam'); }, xstart: examStart, xpick: examPick, xnext: examNext, xskip() { if (task()?.pick === null && !busy()) { clear(); examMark(''); } },
   mnext() { const i = nextMission(); setMission(i < 0 ? S.m : i); },
   skip: () => skip(),
   save() { download(); S.logNote = text.setup.saved; draw(); }, load() { $('#file').click(); },
@@ -436,9 +457,9 @@ const ACT = {
   rec: record, recstop: () => R.stop(), recplay(id) { voice.stop(); A.say(id, { who: 'me', done: sync }); },
   async recwipe() { if (S.sure !== 'rec') { S.sure = 'rec'; draw(); return; } S.sure = false; await R.clear(); if (A.mix.who === 'me') A.setMix({ who: 'w' }); S.recNote = ''; draw(); },
   hint() { S.hint++; clock = S.hint > 2 ? 0 : clock; draw(); }, m(i) { A.sfx('page', { vol: .5 }); setMission(+i); },
-  wipe() { if (S.sure !== 'all') { S.sure = 'all'; draw(); return; } S.sure = false; S.log = { seen: {}, best: 0, rounds: 0 }; S.z = { on: 'home', list: [], i: 0 }; for (const k of ['stars', 'solved', 'got', 'know']) { S[k] = {}; store.set(k, {}); } S.m = 0; S.q = null; S.logNote = ''; S.spell = SPELLS[0]; store.set('spell', S.spell.id); store.set('quiz', S.log); draw(); },
+  wipe() { if (S.sure !== 'all') { S.sure = 'all'; draw(); return; } S.sure = false; S.log = { seen: {}, best: 0, rounds: 0 }; S.z = { on: 'home', list: [], i: 0 }; for (const k of ['stars', 'solved', 'got', 'know']) { S[k] = {}; store.set(k, {}); } S.pass = {}; store.set('exam', {}); S.m = 0; S.q = null; S.logNote = ''; S.spell = SPELLS[0]; store.set('spell', S.spell.id); store.set('quiz', S.log); draw(); },
 };
-const QUIET = ['open', 'hush', 'speak', 'rec', 'recplay', 'recstop', 'spell', 'pick', 'm', 'answer', 'choose', 'replay', 'zpick', 'zhear', 'peek', 'skip', 'learn', 'enter', 'mnext'];      // 스스로 소리를 내는 단추
+const QUIET = ['open', 'hush', 'speak', 'rec', 'recplay', 'recstop', 'spell', 'pick', 'm', 'answer', 'choose', 'replay', 'zpick', 'zhear', 'peek', 'skip', 'learn', 'enter', 'mnext', 'xpick', 'xnext', 'xskip'];      // 스스로 소리를 내는 단추
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; A.unlock(); const k = b.dataset.act; if (!['wipe', 'recwipe'].includes(k)) S.sure = false; if (!QUIET.includes(k)) A.sfx('tap', { vol: .55 }); ACT[k](b.dataset.arg);
 });

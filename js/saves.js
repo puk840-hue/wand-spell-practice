@@ -6,7 +6,7 @@ import { S } from './state.js';
 import { setWand } from './wand.js';
 const APP = 'wand-spell-practice', whole = (v, top) => Number.isInteger(v) && v >= 0 && v <= top;
 
-export function pack() { return { app: APP, v: 1, saved: new Date().toISOString(), stars: S.stars, solved: S.solved, got: S.got, know: S.know, quiz: S.log, wand: store.get('wand', null) }; }
+export function pack() { return { app: APP, v: 1, saved: new Date().toISOString(), stars: S.stars, solved: S.solved, got: S.got, know: S.know, exam: S.pass, quiz: S.log, wand: store.get('wand', null) }; }
 export function download() {
   const a = document.createElement('a'), u = URL.createObjectURL(new Blob([JSON.stringify(pack())], { type: 'application/json' }));
   a.href = u; a.download = `${APP}-${new Date().toLocaleDateString('sv')}.json`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000);
@@ -14,9 +14,9 @@ export function download() {
 // 알 수 없는 이름이나 값은 버린다
 export function merge(d) {
   if (!d || typeof d !== 'object' || d.app !== APP) return false; const has = (o, k) => o && typeof o === 'object' && Object.hasOwn(o, k), spell = id => id in byId, top = (to, from, ok, max) => { for (const k in from && typeof from === 'object' ? from : {}) if (has(from, k) && ok(k) && whole(from[k], max)) to[k] = Math.max(to[k] || 0, from[k]); };
-  const real = new Set(MISSIONS.map(m => m.id)); top(S.stars, d.stars, spell, 3); top(S.solved, d.solved, k => real.has(k), 3); top(S.got, d.got, spell, 1); top(S.know, d.know, spell, 99);
+  const real = new Set(MISSIONS.map(m => m.id)); top(S.stars, d.stars, spell, 3); top(S.solved, d.solved, k => real.has(k), 3); top(S.got, d.got, spell, 1); top(S.know, d.know, spell, 99); top(S.pass, d.exam, k => /^[1-7]$/.test(k), 5);
   const q = d.quiz && typeof d.quiz === 'object' ? d.quiz : {}; top(S.log.seen, q.seen, k => /^[a-z]+:[\w.]+$/.test(k), 1); if (whole(q.best, 10)) S.log.best = Math.max(S.log.best, q.best); if (whole(q.rounds, 1e6)) S.log.rounds = Math.max(S.log.rounds, q.rounds);
   if (d.wand && typeof d.wand === 'object' && !store.get('wand', null)) setWand(d.wand);          // 이 기기에서 지팡이를 꾸민 적이 없을 때만 바꾼다
-  for (const [k, v] of [['stars', S.stars], ['solved', S.solved], ['got', S.got], ['know', S.know], ['quiz', S.log]]) store.set(k, v); return true;
+  for (const [k, v] of [['stars', S.stars], ['solved', S.solved], ['got', S.got], ['know', S.know], ['exam', S.pass], ['quiz', S.log]]) store.set(k, v); return true;
 }
 export async function read(file) { try { if (file.size > 2e6) return false; return merge(JSON.parse(await file.text())); } catch { return false; } }

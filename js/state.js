@@ -15,6 +15,7 @@ export const S = {
   m: 0, hint: 0, fix: 0, fixing: false, vis: 0, mem: {}, note: '', res: null, soft: '', q: null, opts: [], out: [],
   rec: null, recNote: '', sure: false, loaded: false, fold: {}, logNote: '',
   find: '', cat: '', open: '',                                          // 주문책: 찾는 말, 갈래, 펼친 주문
+  x: { on: 'home', y: 1, list: [], i: 0 }, pass: store.get('exam', {}),      // 학년 시험: 이번 시험과 학년마다 가장 잘 본 점수
   z: { on: 'home', list: [], i: 0 }, log: { seen: {}, best: 0, rounds: 0, ...store.get('quiz', {}) },      // 퀴즈: 이번 판과 지금까지의 기록
 };
 if (v < 3) {          // 예전 기록: 별을 얻은 주문과, 답이 하나뿐인 미션을 푼 주문은 이미 획득한 것으로 본다
@@ -31,6 +32,8 @@ export const todo = () => left(year())[0] || null;                        // 다
 export const answers = m => m.ans.filter(has);
 export const open = m => (full(m.y) || !!S.solved[m.id]) && answers(m).length > 0;
 export const nextMission = (i = S.m) => { const n = MISSIONS.length, L = Array.from({ length: n }, (_, k) => (i + 1 + k) % n).filter(k => open(MISSIONS[k])); return L.find(k => !S.solved[MISSIONS[k].id]) ?? L[0] ?? -1; };
+// 학년 시험: 그 학년 주문을 모두 획득하고 미션도 모두 풀면 열린다. 다섯 문제 가운데 네 문제를 맞히면 합격
+export const PASS_AT = 4, undone = y => MISSIONS.filter(m => m.y === y && !S.solved[m.id]).length, cleared = y => full(y) && !undone(y), passed = y => (S.pass[y] || 0) >= PASS_AT;
 if (!SPELLS.includes(S.spell)) S.spell = todo() || SPELLS[0];
 S.m = Math.max(0, nextMission(-1));
 
@@ -39,4 +42,5 @@ export const inp = () => S.mode === 'mid' || S.mode === 'beg' ? 'touch' : S.mode
 export const ready = () => inp() === 'touch' || S.ready;
 export const voiceOn = () => S.mode === 'adv' && Voice.supported && !S.voiceErr;
 export const mission = () => MISSIONS[S.m], playing = () => S.view === 'mission' && open(mission());      // playing: 잠기지 않은 미션을 보고 있는지
-export const acting = () => S.mode !== 'beg' && ready() && !S.calib && ((S.view === 'practice' && S.step !== 'demo') || (playing() && S.fix === 0 && !S.fixing));
+export const task = () => S.view === 'exam' && S.x.on === 'play' ? S.x.list[S.x.i] : null, quest = () => task() || mission();      // task: 지금 풀고 있는 시험 문제. quest: 지금 주문을 써야 하는 것(ans에 답이 있다)
+export const acting = () => S.mode !== 'beg' && ready() && !S.calib && ((S.view === 'practice' && S.step !== 'demo') || (playing() && S.fix === 0 && !S.fixing) || task()?.pick === null);
