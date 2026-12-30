@@ -654,5 +654,5 @@ function opened(err) {
   if (stage) for (const r of ['great', 'hall']) stage.clip(r).catch(() => {});
 }
 function frame(now) { if (!stop) requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000 || 0); last = now; step(now, dt); }
-let stop = false; new ResizeObserver(size).observe(cv); size(); page(); draw(); R.list().then(draw); visit().then(came); requestAnimationFrame(frame); build().then(() => opened(), opened);
+let stop = false; new ResizeObserver(size).observe(cv); size(); page(); draw(); if (window.early) ACT.lang(window.early); window.early = null; R.list().then(draw); visit().then(came); requestAnimationFrame(frame); build().then(() => opened(), opened);
 if (Q.has('test')) window.app = { S, A, R, fx, wand: { my, PARTS, PRESETS, setWand, get }, caster, show, go, ACT, get stage() { return stage; }, get pose() { return pose; }, get busy() { return busy(); }, hold() { stop = true; }, tick: (dt = 1 / 30) => step(performance.now(), dt), set clock(v) { clock = v; }, get clock() { return clock; }, set gateAt(v) { gateAt = v; }, get gateAt() { return gateAt; }, set hover(v) { hover = v; }, color, toast };
