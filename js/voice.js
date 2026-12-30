@@ -1,5 +1,5 @@
 // 말한 주문 확인. 브라우저 음성 인식이 받아 적은 글자를 소리 나는 대로 풀어 견준다. 한국어는 낱자로, 영어는 읽는 소리로 푼다.
-import { SPELLS, byId } from './spells.js';
+import { PLAY, byId } from './spells.js';
 import { store } from './store.js';
 import { lang, t as text } from './lang.js';
 const CHO = [...'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'], JUNG = [...'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ'];
@@ -46,9 +46,9 @@ export function scoreSpell(text, id) {
   return Math.max(...byId[id].say.concat(learned).map(w => sim(h, say(w))));
 }
 export function matchVoice(texts, id) {
-  const S = Object.fromEntries(SPELLS.map(s => [s.id, Math.max(0, ...texts.map(t => scoreSpell(t, s.id)))]));
-  let top = SPELLS.reduce((a, s) => S[s.id] > S[a] ? s.id : a, SPELLS[0].id);
-  top = SPELLS.find(s => S[s.id] > .8 && holds(s.id, top))?.id || top;          // 긴 이름도 거의 다 들렸으면 긴 쪽을 말한 것이다
+  const S = Object.fromEntries(PLAY.map(s => [s.id, Math.max(0, ...texts.map(t => scoreSpell(t, s.id)))]));
+  let top = PLAY.reduce((a, s) => S[s.id] > S[a] ? s.id : a, PLAY[0].id);
+  top = PLAY.find(s => S[s.id] > .8 && holds(s.id, top))?.id || top;          // 긴 이름도 거의 다 들렸으면 긴 쪽을 말한 것이다
   const mine = S[id] || 0;
   return { ok: mine >= NEED && (mine >= S[top] - .06 || id === top), mine, best: S[top] >= SURE ? top : null };
 }

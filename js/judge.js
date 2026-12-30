@@ -1,5 +1,5 @@
 // 궤적 판정. 점의 순서를 지키며 비교하므로(DTW) 거꾸로 그리면 다른 동작으로 본다.
-import { SPELLS, byId } from './spells.js';
+import { PLAY, byId } from './spells.js';
 import { t as text } from './lang.js';
 const N = 64, BAND = 9;
 export const PASS = 0.115;   // 이 값보다 가까우면 같은 모양으로 본다
@@ -39,7 +39,7 @@ const TILT = [0, -6, 6, -12, 12].map(d => d * Math.PI / 180);   // 팔이 조금
 const best = (u, t) => Math.min(...TILT.map(a => dtw(a ? rot(u, a) : u, t)));
 
 const T = {}, gap = {};
-export const forget = id => { delete T[id]; for (const k in gap) if (k.split(' ').includes(id)) delete gap[k]; };       // 동작이 바뀌면 다시 만든다
+export const forget = id => { delete T[id]; for (const k in gap) if (k.split(' ').includes(id)) delete gap[k]; };       // 연구실에서 동작을 바꾸면 다시 만든다
 function form(id) {
   if (T[id]) return T[id];
   const f = normalize(resample(byId[id].pts)), v = { rev: [...f].reverse(), mir: f.map(q => ({ x: -q.x, y: q.y })), flip: f.map(q => ({ x: q.x, y: -q.y })) };
@@ -71,5 +71,7 @@ export function judge(points, id) {
 export function classify(points) {
   if (points.length < 6) return [];
   const u = normalize(resample(points));
-  return SPELLS.map(s => ({ id: s.id, d: best(u, form(s.id).f) })).sort((a, b) => a.d - b.d);
+  return PLAY.map(s => ({ id: s.id, d: best(u, form(s.id).f) })).sort((a, b) => a.d - b.d);
 }
+// 따라 그린 궤적이 어떤 점들과 얼마나 다른지(연구실에서 쓴다)
+export const apart = (points, pts) => points.length < 6 ? 1e9 : best(normalize(resample(points)), normalize(resample(pts)));

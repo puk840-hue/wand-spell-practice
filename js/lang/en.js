@@ -1,11 +1,13 @@
 // 영어 글. ko.js와 열쇠(key)가 하나하나 짝이 맞아야 한다. 주문마다 붙는 글은 en-spells.js에 있다
 import spells from './en-spells.js';
+// Places and directions on the blackboard: [across, down]. 0 is left unsaid
+const where = ([x, y]) => [['top', '', 'bottom'][y + 1], ['left', '', 'right'][x + 1]].filter(Boolean).join(' '), head = ([x, y]) => [['up', '', 'down'][y + 1], x && `to the ${x < 0 ? 'left' : 'right'}`].filter(Boolean).join(' and '), spin = k => k > 0 ? 'clockwise' : 'anticlockwise', big = s => s[0].toUpperCase() + s.slice(1);
 const q = w => `“${w}”`, many = (n, one, more = one + 's') => `${n} ${n === 1 ? one : more}`;
 
 export default {
   code: 'en', own: 'English', listen: 'en-US', spells,
   title: 'Wand Spell Practice', about: 'Wave a wand and say the spell. Practise the order, direction and pronunciation of each spell, then solve missions.',
-  nav: { label: 'Menu', practice: 'Practice', mission: 'Missions', quiz: 'Quiz', book: 'Spells', wand: 'Wand', setup: 'Settings' },
+  nav: { label: 'Menu', practice: 'Practice', lab: 'Lab', mission: 'Missions', quiz: 'Quiz', book: 'Spells', wand: 'Wand', setup: 'Settings' },
   stage: 'Wand practice screen', mute: 'Turn sound off', unmute: 'Turn sound on',
   fan: 'This is an unofficial fan-made app. All rights to the original works belong to their owners. It is not affiliated with, endorsed by or sponsored by them.',
   intro: { open: 'Open the doors', wait: 'Lighting the torches', hush: 'Start without sound', lang: 'Language', fail: 'The pictures could not be loaded. Check your internet connection and refresh the page.' },
@@ -40,6 +42,15 @@ export default {
     learn: s => `Remember ${q(s)} as correct`, noEar: 'This browser does not support speech recognition.', moveOnly: 'Only the movement is being checked.',
     qMove: 'Which spell uses this movement?', qFx: 'Which spell does this?', right: 'Correct', nextQ: 'Next question', replay: 'See the effect again', nope: (n, e) => `${n}: ${e}. Try another one.`, late: 'Only a correct first answer counts towards learning the spell.', learned: 'Correct so far',
   },
+  lab: {
+    title: 'Spell Lab', about: n => `For ${n} spells, only the shape is known. Nobody has recorded where to start or which way to go. Look at the shape on the blackboard and decide for yourself. Then practise it to learn the spell and use it in missions.`,
+    shape: 'Shape', start: 'Starting point', way: 'Order', loop: (k, n) => n > 1 ? `${['First', 'Second'][k]} loop` : 'Loop direction', round: 'Direction', cw: 'Clockwise', ccw: 'Anticlockwise', spot: (p, round, i) => `${i}. ${big(where(p))}`,
+    steps: r => { const at = p => `the ${where(p)} ${r.round ? 'corner' : 'end'}`, T = r.turns; return [`Start at ${at(r.from)}`, ...(r.round ? [`Go all the way round ${spin(T[0])}, back to where you started`] : [`First go ${head(r.head)}`, ...(!T.length ? [] : T.length < 2 ? [`Go round the loop ${spin(T[0])}`] : T[0] === T[1] ? [`Go round both loops ${spin(T[0])}`] : [`Go round the first loop ${spin(T[0])} and the second one ${spin(T[1])}`]), `Finish at ${at(r.to)}`])]; },
+    how: 'Pick a number here or on the blackboard. You can also trace the line from start to finish.', fix: 'Use this order', earn: 'Practise to learn it', train: 'Practise', go: 'Decide in the lab', change: 'Change in the lab', again: 'You have already learned this spell. If you change the movement, you need to learn it again.',
+    levels: ['Easy shapes', 'Medium shapes', 'Hard shapes', 'Forbidden spell'], set: 'Order decided', unset: 'Not decided yet', legend: 'Dotted shapes are not decided yet. Solid shapes are decided. A gold frame means you have learned the spell.',
+    tally: 'Lab spells learned', own: 'Lab spells', ownText: 'Movements you decided', yours: 'Only the shape is known, so you decided the start and direction yourself.', src: s => `Shape from: ${s}`, use: 'Try it in a mission', useText: 'There is a mission where this spell works.', back: 'Back to the lab',
+    tap: 'Tap a number, or trace the line, to choose where to start', check: 'If you like the way the light moves, keep it', miss: 'Tap one of the numbered dots', lost: 'We could not tell which way you went. Trace the line from start to finish',
+  },
   check: { shape: 'Shape', dir: 'Direction', voice: 'Spell', score: n => `Accuracy ${n}`, yet: 'Not yet', ok: 'Correct', later: 'Checked once the shape is right', skip: 'Not checked', heard: s => `Heard: ${q(s)}`, silent: 'Nothing heard' },
   prep: {
     pick: 'Register the sticker colour', pickText: 'Tap the sticker you see on screen. It works best where you will actually stand and practise.', clear: 'The colour is clear.', redo: 'If the circle appears somewhere else, tap the sticker again.', set: 'Use this colour',
@@ -54,7 +65,7 @@ export default {
   },
   sound: { title: 'Sound', music: 'Music', fx: 'Sound effects', voice: 'Spell voice', who: 'Voice when you cast', w: 'Witch', m: 'Wizard', me: 'My voice', off: 'Off', ai: 'The witch’s and wizard’s voices were made with AI.', rest: 'Spells you have not recorded use the wizard’s voice.', adv: 'It starts off in Advanced because you shout the spell yourself.', advOn: 'Play the voice in Advanced too' },
   mission: {
-    of: (y, i, n) => `Year ${y}, mission ${i} of ${n}`, solved: 'Solved', ans: a => `Answer: ${a.join(' or ')}`, next: 'Next mission', again: 'Play again', adv: 'Think of the right spell, then swing and shout it.', mid: 'Think of the right spell and draw its movement on screen.', cam: 'Think of the right spell and swing your wand.',
+    of: (y, i, n) => `Year ${y}, mission ${i} of ${n}`, solved: 'Solved', ans: a => `Answer: ${a.slice(0, 5).join(', ')}${a.length > 5 ? ` and ${a.length - 5} more` : ''}`, next: 'Next mission', again: 'Play again', adv: 'Think of the right spell, then swing and shout it.', mid: 'Think of the right spell and draw its movement on screen.', cam: 'Think of the right spell and swing your wand.',
     hints: ['Show a hint', 'Show the spell’s name', 'Show the movement'], label: (y, i, title, ok) => `Year ${y}, mission ${i}, ${title}${ok ? ', solved' : ''}`, lock: 'Locked mission',
     same: s => `${s} worked, but nothing has changed here.`, unknown: 'That is not a wand movement we recognise.', unlearned: s => `You have not learned ${s} yet, so nothing happens. Learn it in Practice first.`, dark: s => `${s} is forbidden. Your wand refuses to cast it in a mission.`,
   },
@@ -64,7 +75,7 @@ export default {
     start: 'Start the exam', fresh: 'You have not taken this exam yet.', mode: s => `You will take it in your current mode (${s}). You can change the mode on the home page or in Settings.`, again: 'Take it again', go: y => `Take the Year ${y} exam`, done: y => `Year ${y} exam passed`, left: (y, n) => `Solve ${n} more ${n === 1 ? 'mission' : 'missions'} to take the Year ${y} exam.`, open: y => `You have solved every Year ${y} mission. You can take the exam now.`, back: 'Go to missions',
     of: (y, i) => `Year ${y} exam, ${i} of 5`, at: i => `Question ${i} of 5`, skip: 'I don’t know', right: 'Correct', bad: 'Not this time', cast: s => `You cast: ${s}`, next: 'Next question', end: 'See your result',
     win: y => `You passed the Year ${y} exam`, lose: 'You did not pass this time', score: n => n ? `You got ${n} out of 5.` : 'You did not get any right.', got: 'Your medal now hangs on the home page.', all: 'You have won the medals for all seven years.', retry: 'Practise the spells you missed and try again. The questions change every time.',
-    list: 'Spells in this exam', learn: 'Choose a spell to practise it.', label: (ok, n, e) => `${ok ? 'Correct' : 'Wrong'}. ${n}. ${e}. Practise it`, best: n => `Best score ${n} / 5`, medals: 'Year medals', has: y => `Year ${y} medal`, none: y => `Year ${y} medal, not won yet`,
+    list: 'Spells in this exam', learn: 'Choose a spell to practise it.', label: (ok, n, e) => `${ok ? 'Correct' : 'Wrong'}. ${n}. ${e}. Practise it`, best: n => `Best score ${n} / 5`, medals: 'Year medals', only: s => `${q(s)} is a lab spell. Only Year spells count in an exam.`, has: y => `Year ${y} medal`, none: y => `Year ${y} medal, not won yet`,
   },
   // 시험 문제. 주문마다 하나씩
   tasks: {
@@ -82,14 +93,14 @@ export default {
     result: n => `You got ${n} out of 10`, say: n => n === 10 ? 'Not a single mistake.' : n >= 7 ? 'Well done. Just look over the ones you missed.' : n >= 4 ? 'You know about half. Read the ones you missed in the spell book.' : 'Many of these names are new at first. Read the spell book and try again.', top: 'This is your best score so far.', again: 'Another 10 questions', list: 'Spells in this round', peek: 'Tap one to open it in the spell book.', label: (ok, n, e) => `${ok ? 'Correct' : 'Missed'}. ${n}. ${e}. Open in the spell book`,
   },
   book: {
-    title: 'Spell Book', about: (n, g, m, st) => `${n} spells are listed here. Learned ${g} of ${m}. Stars ${st} of ${m * 3}.`, find: 'Search by name or effect', findLabel: 'Search spells', cat: 'Chapter', all: 'All chapters', found: n => n ? `${many(n, 'spell')} found.` : 'No spells match. Try another word.', train: 'Practise it', can: 'Spells you can practise', more: 'More spells to read about', moreText: 'Our sources do not show where these movements start or which way they go, so they are not in practice or missions. Read about them here and learn them in the quiz.', names: '',
+    title: 'Spell Book', lab: (n, m) => `Lab spells learned: ${n} of ${m}.`, about: (n, g, m, st) => `${n} spells are listed here. Learned ${g} of ${m}. Stars ${st} of ${m * 3}.`, find: 'Search by name or effect', findLabel: 'Search spells', cat: 'Chapter', all: 'All chapters', found: n => n ? `${many(n, 'spell')} found.` : 'No spells match. Try another word.', train: 'Practise it', can: 'Spells you can practise', more: 'More spells to read about', moreText: 'Our sources do not show the full movement for these spells. If the shape is known, you can decide the rest in the lab, then practise the spell and use it in missions.', names: '',
     pron: 'Pronunciation', guess: 'How this app says it', move: 'Known movement', half: 'The shape is known, but the sources do not show the start or direction.', none: 'The sources do not show a fixed shape.', from: s => `Source: ${s}`, still: 'The movement is not certain, so there is no demonstration',
   },
   setup: {
     title: 'Settings', lang: 'Language', track: 'Wand tracking', sticker: 'Sticker', finger: 'Fingertip', touch: 'Draw on screen', about: { sticker: 'Follows the colour of the sticker on the wand tip. Choose a vivid colour that is not in your clothes or background.', finger: 'Follows your index fingertip without a wand. The tracking tool downloads once.', touch: 'Draw on screen with a mouse or finger. The camera stays off.' },
     camOff: 'Turn off camera', recal: 'Register the sticker again', cam: 'Camera', camN: i => `Camera ${i}`, view: 'Practice view', first: 'First person', mirror: 'Camera view', firstText: 'You see the hand holding the wand, with a small camera picture in the corner.', mirrorText: 'Light trails are drawn over your own camera picture.',
     ear: 'Listening for spells', noEar: 'This browser does not support speech recognition, so only the movement is checked. Chrome and Edge can check the spell too.', remic: 'Try the microphone again', speak: 'Say a spell.', quiet: 'Nothing heard yet.', later: 'You can test the microphone here once the wand is ready.', cloud: 'Sound may be sent to your browser’s speech recognition service. Video is processed only on this device.',
-    log: 'Progress', logText: 'Your spells, stars and missions are saved only in this browser. Save them to a file to carry on with another device. Your voice recordings are not included.', save: 'Save to a file', load: 'Load a file', saved: 'Your progress was saved to a file.', loaded: n => `Progress loaded and combined with what you had. You have learned ${many(n, 'spell')}.`, bad: 'That is not a progress file from this app.', wipe: 'Erase progress', sure: 'Really erase it',
+    log: 'Progress', logText: 'Your spells, stars, missions and lab work are saved only in this browser. Save them to a file to carry on with another device. Your voice recordings are not included.', save: 'Save to a file', load: 'Load a file', saved: 'Your progress was saved to a file.', loaded: n => `Progress loaded and combined with what you had. You have learned ${many(n, 'spell')}.`, bad: 'That is not a progress file from this app.', wipe: 'Erase progress', sure: 'Really erase it',
   },
   live: {
     bigDraw: 'Draw it bigger.', bigSwing: 'Make a bigger swing.', noVoice: 'No spell was heard. Say it clearly while you swing.', heardAs: s => `That sounded like ${q(s)}.`, unclear: 'The pronunciation was not clear.', unclear2: 'The pronunciation was not clear. Say it again, slowly and clearly.', noVoice2: 'No spell was heard. Say it while you swing.', heardNo: (s, w) => `We heard ${q(s)}, but the spell did not work. ${w}`,

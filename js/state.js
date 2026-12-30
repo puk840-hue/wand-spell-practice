@@ -1,6 +1,7 @@
 // 앱 전체가 함께 보는 상태, 획득과 학년, 지금 무엇을 할 수 있는지 묻는 함수들
-import { SPELLS, byId, YEARS, ofYear } from './spells.js';
+import { SPELLS, LAB, PLAY, byId, YEARS, ofYear } from './spells.js';
 import { MISSIONS } from './missions.js';
+import { LEVELS, mine } from './lab.js';
 import { Voice } from './voice.js';
 import { store } from './store.js';
 
@@ -15,6 +16,7 @@ export const S = {
   m: 0, hint: 0, fix: 0, fixing: false, vis: 0, mem: {}, note: '', res: null, soft: '', q: null, opts: [], out: [],
   rec: null, recNote: '', sure: false, loaded: false, fold: {}, logNote: '',
   find: '', cat: '', open: '',                                          // 주문책: 찾는 말, 갈래, 펼친 주문
+  study: byId[store.get('study', '')], draft: '',                       // 연구실: 칠판에 올린 주문과, 고르고 있는 시작점·방향
   x: { on: 'home', y: 1, list: [], i: 0 }, pass: store.get('exam', {}),      // 학년 시험: 이번 시험과 학년마다 가장 잘 본 점수
   z: { on: 'home', list: [], i: 0 }, log: { seen: {}, best: 0, rounds: 0, ...store.get('quiz', {}) },      // 퀴즈: 이번 판과 지금까지의 기록
 };
@@ -29,16 +31,22 @@ export const has = id => !!S.got[id], count = () => SPELLS.filter(s => S.got[s.i
 export const left = y => ofYear(y).filter(s => !S.got[s.id]), full = y => !left(y).length;
 export const year = () => YEARS.find(y => !full(y)) || 0;                 // 지금 배우는 학년. 모두 마쳤으면 0
 export const todo = () => left(year())[0] || null;                        // 다음에 익힐 주문
-export const answers = m => m.ans.filter(has);
+// 미션의 답: 학년 주문(ans)과 연구실 주문(lab). 획득한 것만 쓸 수 있다
+export const fits = (m, id) => m.ans.includes(id) || !!m.lab?.includes(id), answers = m => [...m.ans, ...m.lab || []].filter(has);
 export const open = m => (full(m.y) || !!S.solved[m.id]) && answers(m).length > 0;
 export const nextMission = (i = S.m) => { const n = MISSIONS.length, L = Array.from({ length: n }, (_, k) => (i + 1 + k) % n).filter(k => open(MISSIONS[k])); return L.find(k => !S.solved[MISSIONS[k].id]) ?? L[0] ?? -1; };
 // 학년 시험: 그 학년 주문을 모두 획득하고 미션도 모두 풀면 열린다. 다섯 문제 가운데 네 문제를 맞히면 합격
 export const PASS_AT = 4, undone = y => MISSIONS.filter(m => m.y === y && !S.solved[m.id]).length, cleared = y => full(y) && !undone(y), passed = y => (S.pass[y] || 0) >= PASS_AT;
-if (!SPELLS.includes(S.spell)) S.spell = todo() || SPELLS[0];
+/* ---------- 연구실 ---------- */
+export const free = s => s.year === null, banned = s => s.year === 0 || s.id === 'avadakedavra';          // free: 연구실에서 정하는 주문. banned: 연습만 할 수 있는 금지된 주문
+export const found = () => LAB.filter(s => has(s.id)).length, waiting = () => mine().filter(s => !has(s.id)), untried = () => LEVELS.flat().find(s => !s.way) || null;      // 획득한 수, 정했지만 아직 획득하지 않은 주문, 다음에 연구할 주문
+if (!LAB.includes(S.study)) S.study = untried() || LAB[0];
+S.draft = S.study.way || '';
+if (!PLAY.includes(S.spell)) S.spell = todo() || SPELLS[0];
 S.m = Math.max(0, nextMission(-1));
 
-// 중급 1단계는 언제나 화면에 그리기, 2단계는 언제나 카메라. 고급은 고른 방식을 따른다
-export const inp = () => S.mode === 'mid' || S.mode === 'beg' ? 'touch' : S.mode === 'cam' && S.input === 'touch' ? 'sticker' : S.input;
+// 중급 1단계와 연구실은 언제나 화면에 그리기, 2단계는 언제나 카메라. 고급은 고른 방식을 따른다
+export const inp = () => S.view === 'lab' || S.mode === 'mid' || S.mode === 'beg' ? 'touch' : S.mode === 'cam' && S.input === 'touch' ? 'sticker' : S.input;
 export const ready = () => inp() === 'touch' || S.ready;
 export const voiceOn = () => S.mode === 'adv' && Voice.supported && !S.voiceErr;
 export const mission = () => MISSIONS[S.m], playing = () => S.view === 'mission' && open(mission());      // playing: 잠기지 않은 미션을 보고 있는지

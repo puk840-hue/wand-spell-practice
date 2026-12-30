@@ -62,6 +62,7 @@ export const LOOK = {
   hall: { key: [-.8, .5, .12, 1, .66, .36, 1.75], rim: [.5, .55, -.75, .5, .68, 1, 1.3], env: 1.5 },
   great: { key: [-.45, .85, .25, 1, .68, .36, 1.6], rim: [.55, .6, -.7, 1, .70, .42, 1.2], env: .75 },
   gate: { key: [-.85, .35, .25, 1, .60, .30, 1.9], rim: [.75, .35, -.55, 1, .58, .28, 1.4], env: 1.3 },
+  lab: { key: [-.75, .35, .3, 1, .66, .34, 1.7], rim: [.6, .55, -.6, .55, .68, 1, 1.2], env: 1.3 },
   door: { key: [-.85, .4, .25, 1, .66, .36, 1.5], rim: [.75, .45, -.5, 1, .62, .32, 1.3], env: 1.2 },
   fire: { key: [-.75, .1, -.15, 1, .50, .18, 2.1], rim: [.3, .8, -.6, .72, .66, 1, 1.0], env: 1.0 },
   glasses: { key: [-.65, .7, .25, .78, .86, 1, 1.7], rim: [.6, .3, -.6, 1, .70, .42, 1.1], env: 1.2 },
@@ -115,6 +116,8 @@ export class Stage {
   sprite(name) {
     return this.sprites[name] ||= (async () => { this.meta ||= fetch(new URL('../assets/rooms/sprites.json', import.meta.url), { cache: 'no-cache' }).then(r => r.json()); const m = (await this.meta)[name], t = await texture(`rooms/sp_${name}.webp`, { aniso: 1, data: 1 }); t.premultiplyAlpha = true; if (m.n > 1) { t.generateMipmaps = false; t.minFilter = T.LinearFilter; } return this.sprites[name].got = { ...m, t }; })().catch(e => { console.warn(name, e); return null; });
   }
+  // 그때그때 그린 그림(canvas)을 투명 그림처럼 쓴다: 칠판의 분필 그림
+  paint(name, cv) { const o = this.sprites[name], t = new T.CanvasTexture(cv); o?.got?.t.dispose(); t.premultiplyAlpha = true; t.generateMipmaps = false; t.minFilter = T.LinearFilter; const p = this.sprites[name] = Promise.resolve(); p.got = { n: 1, grid: [1, 1], px: [cv.width, cv.height], full: [cv.width, cv.height], at: [0, 0], t }; }
   // 느린 장면이 1.5초쯤 쌓이면 해상도를 낮춘다. 가장 낮춰도 느리면 onheavy로 알려 평면으로 바꾼다
   pace() {
     const n = performance.now(), ms = Math.min(250, n - (this.last ?? n)); this.last = n; if (!ms || this.hold) return;

@@ -32,6 +32,7 @@ export class Flat {
   room(name) { return this.rooms[name] ||= (async () => { const j = await (await fetch(src(`rooms/${name}.json`), FRESH)).json(); const L = await Promise.all(j.sets.map(s => img(`rooms/${name}_${s}.webp`))); return { name, ...j, L, K: {}, leaf: j.door ? leaves(L, await img(`rooms/${name}_d.webp`)) : null }; })(); }
   async clip(name) { const r = await this.room(name); for (const k of Object.keys(r.clips || {})) { const f = art(`${name}_${k}`); if (r.K[k]?.name !== f) { r.K[k] = await img(`rooms/${f}.webp`); r.K[k].name = f; } } return r; }
   sprite(name) { return this.sprites[name] ||= img(`rooms/sp_${name}.webp`).then(t => this.sprites[name].got = { ...this.meta[name], t }).catch(() => null); }
+  paint(name, cv) { const p = this.sprites[name] = Promise.resolve(); p.got = { n: 1, grid: [1, 1], px: [cv.width, cv.height], full: [cv.width, cv.height], at: [0, 0], t: cv }; }
   async enter(name) { this.want = name; const r = await this.clip(name); if (this.want === name && this.now !== r) { this.now = r; this.seen = 0; } }
   cover() { const a = this.now?.aspect || 1.6, k = this.W / this.H, z = 1 / this.zoom; return k > a ? [z, a / k * z] : [k / a * z, z]; }
   pic(u, v) { const [cx, cy] = this.cover(), k = 1 - 1 / this.zoom; return { x: ((u - .5 - (this.focus[0] - .5) * k) / cx + .5) * this.W, y: (.5 - (v - .5 - (this.focus[1] - .5) * k) / cy) * this.H }; }

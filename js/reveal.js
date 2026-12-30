@@ -1,6 +1,7 @@
 // 주문을 획득했을 때 나오는 장면: 지팡이 끝에서 나온 카드가 돌면서 앞면을 보인 뒤, 그 학년의 책장에 꽂힌다. 생김새는 style.css의 #card에 있다
 import { ofYear } from './spells.js';
-import { has } from './state.js';
+import { has, free } from './state.js';
+import { mine } from './lab.js';
 import { t, lang } from './lang.js';
 import { esc } from './ui.js';
 
@@ -11,7 +12,7 @@ const rune = s => { const p = s.pts[0]; return `<svg viewBox="-8 -6 116 112" ari
 const face = s => `<i class="face">${rune(s)}<b>${esc(s.title)}</b>${lang === 'ko' ? `<small lang="en">${esc(s.name)}</small>` : ''}</i>`;
 // from: 지팡이 끝의 자리(무대의 0~1). 끝까지 보았거나 눌러서 건너뛰면 done을 부른다
 export function reveal(s, from, done) {
-  const page = ofYear(s.year); let at = page.indexOf(s); const L = at < 6 ? page.slice(0, 6) : page.slice(at - 5, at + 1); at = L.indexOf(s);
+  const page = free(s) ? mine().filter(q => q === s || has(q.id)) : ofYear(s.year); let at = page.indexOf(s); const L = at < 6 ? page.slice(0, 6) : page.slice(at - 5, at + 1); at = L.indexOf(s);
   box.innerHTML = `<i class="tome">${L.map(q => `<i class="slot${q !== s && has(q.id) ? ' in' : ''}">${q === s || has(q.id) ? face(q) : ''}</i>`).join('')}</i><i class="fly"><i class="turn"><i class="back"></i>${face(s)}</i></i>`;
   box.setAttribute('aria-label', `${t.school.card}. ${s.title}. ${t.school.skip}`); box.hidden = false; then = done; clearTimeout(timer); timer = setTimeout(skip, calm ? 2600 : LONG);
   const [tome, fly, turn] = ['.tome', '.fly', '.turn'].map(q => box.querySelector(q)), slot = box.querySelectorAll('.slot')[at], mid = e => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width }; };

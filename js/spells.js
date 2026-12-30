@@ -189,15 +189,16 @@ export const ALL = TABLE.trim().split('\n').map(l => {
 });
 export const byId = Object.fromEntries(ALL.map(s => [s.id, s]));
 
-// 연습하고 획득할 수 있는 주문. 모양만 알려진 주문도 시작점과 방향을 정하면 add()로 여기에 들어온다
-export const SPELLS = [];
+// 학년이 있는 주문: 시작점과 방향이 확실히 알려져 있어 연습, 미션, 시험, 퀴즈에 모두 나온다
+export const SPELLS = ALL.filter(s => s.year !== null);
+// 모양만 알려진 주문: 연구실에서 시작점과 방향을 정하면(lab.js) PLAY에 들어와 다른 주문처럼 시전하고 획득할 수 있다
+export const LAB = ALL.filter(s => s.path && !s.known), PLAY = [...SPELLS];
 const probe = document.createElementNS('http://www.w3.org/2000/svg', 'path');
 export function sample(path, n = 120) {
   probe.setAttribute('d', path); const L = probe.getTotalLength();
   return Array.from({ length: n }, (_, i) => { const p = probe.getPointAtLength(L * i / (n - 1)); return { x: p.x, y: p.y }; });
 }
-export const add = s => { s.pts = sample(s.path); if (!SPELLS.includes(s)) SPELLS.push(s); };
-ALL.filter(s => s.year !== null).forEach(add);
+for (const s of SPELLS) s.pts = sample(s.path);
 export const YEARS = [1, 2, 3, 4, 5, 6, 7], ofYear = y => SPELLS.filter(s => s.year === y);
 
 // 고른 언어의 글을 주문에 입힌다
