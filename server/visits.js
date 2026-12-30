@@ -2,7 +2,7 @@
 //   GET  /  지금 숫자만 읽기      POST /  하나 세고 읽기      답: {"today":3,"total":120}
 import { DurableObject } from 'cloudflare:workers';
 
-const HOME = ['https://puk840-hue.github.io'];          // 이 앱에서 온 요청만 센다
+const HOME = ['https://wandraw-beta.vercel.app', 'https://puk840-hue.github.io'];          // 이 앱에서 온 요청만 센다
 const day = () => new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);          // 한국 날짜
 
 export class Visits extends DurableObject {

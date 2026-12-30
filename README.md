@@ -2,7 +2,7 @@
 
 지팡이를 휘두르고 주문을 외치며 순서와 방향, 발음을 익히는 웹앱입니다. 화면에는 지팡이를 쥔 손이 1인칭으로 보이고, 주문이 나가면 주문마다 다른 효과와 소리가 납니다. 처음 들어갈 때 한국어와 영어 가운데 고를 수 있고, 글과 주문 목소리, 문제가 모두 고른 언어로 나옵니다.
 
-바로 열기: https://puk840-hue.github.io/wand-spell-practice/
+바로 열기: https://wandraw-beta.vercel.app (같은 앱: https://puk840-hue.github.io/wand-spell-practice/)
 
 ## 할 수 있는 것
 
