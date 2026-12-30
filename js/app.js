@@ -484,11 +484,12 @@ $('#file').addEventListener('change', async e => {
 // 3D를 쓸 수 없는 기기에서는 같은 그림을 평면으로 보여 준다(flat.js). 3D가 자꾸 끊기는 기기도 평면으로 넘긴다
 let falls = 0;
 async function build() {
-  const load = async (file, name) => { const m = await import(file), old = $('#gl'), n = old.cloneNode(); old.replaceWith(n); const s = new m[name](n, Q.get('gl') === '1'); s.calm = calm; await s.load(); return s; };
+  const old = $('#gl');          // 새 무대가 다 준비될 때까지 예전 그림을 그대로 둔다
+  const load = async (file, name) => { const m = await import(file), n = old.cloneNode(); old.after(n); try { const s = new m[name](n, Q.get('gl') === '1'); s.calm = calm; await s.load(); return s; } catch (e) { n.remove(); throw e; } };
   let s = null; if (Q.get('gl') !== '0' && falls < 3) try { s = await load('./stage3d.js', 'Stage'); } catch (e) { console.warn('3D 무대를 만들지 못했습니다', e); } s ||= await load('./flat.js', 'Flat');
   s.onheavy = () => { falls = 9; build().then(draw, console.warn); };
   s.onlost = () => { falls++; const again = () => document.hidden ? document.addEventListener('visibilitychange', again, { once: true }) : build().then(draw, console.warn); setTimeout(again, 400); };
-  s.size(W, H); s.sprite(art('title')); await s.enter(roomOf()); stage = s; size(); s.enter(roomOf());
+  s.size(W, H); s.sprite(art('title')); await s.enter(roomOf()); stage = s; size(); s.enter(roomOf()); old.remove();
 }
 function opened(err) {
   S.loaded = true; page(); for (const k of ['open', 'hush']) $(`#intro [data-act=${k}]`).disabled = false; if (err) { console.warn(err); $('#intro .note').textContent = text.intro.fail; }

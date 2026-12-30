@@ -119,7 +119,7 @@ export class Stage {
   pace() {
     const n = performance.now(), ms = Math.min(250, n - (this.last ?? n)); this.last = n; if (!ms || this.hold) return;
     this.slow = ms > 30 ? this.slow + ms : Math.max(0, this.slow - ms * 3); if (this.slow < 1500) return; this.slow = 0;
-    if (this.q > .5) { this.q *= ms > 80 ? .6 : .8; if (this.q < .7) this.key.castShadow = false; this.size(this.W, this.H); } else if (ms > 60) { this.hold = true; this.onheavy?.(); }
+    if (this.q > .5) { this.q *= ms > 80 ? .6 : .8; if (this.q < .7) this.key.castShadow = false; this.due = true; } else if (ms > 60) { this.hold = true; this.onheavy?.(); }
   }
   async enter(name) { this.want = name; if (this.lost) return; const r = await this.clip(name); if (this.want !== name || this.now === r) return; this.now = r; r.used = ++this.turn; this.trim(); const u = this.mat.uniforms; u.C.value = r.C; u.M.value = r.M; for (let i = 0; i < 3; i++) u['L' + i].value = r.L[i] || BLACK; u.asp.value = r.aspect; u.tf.value = Math.tan(r.fov * Math.PI / 360); this.sc.environment = r.env; this.seen = 0; }
   // 오래 안 쓴 배경은 그래픽 메모리에서 비운다. 다시 필요하면 새로 받는다(파일은 브라우저가 갖고 있다)
@@ -138,7 +138,7 @@ export class Stage {
   }
   // o: { tip:{x,y}, wand, arm, pose, lights:[{x,y,z,col,pow}], w:[..], ex, blaze:[{x,y,w,h,s}] }
   frame(o, dt) {
-    if (this.lost) return;
+    if (this.lost) return; if (this.due) { this.due = false; this.size(this.W, this.H); }          // 크기를 바꾸면 그림이 지워지므로 그리기 직전에 한다
     const { R, W, H } = this, r = this.now; this.t += dt; const t = this.t, u = this.mat.uniforms; R.clear(); this.seen = Math.min(1, this.seen + dt * 1.6);
     const px = o.tip.x, py = o.tip.y, fl = 1 + .07 * Math.sin(t * 9.1) * Math.sin(t * 3.7) + .05 * Math.sin(t * 17.3 + 1) + .04 * Math.sin(t * 5.3), look = r?.look || LOOK.hall;
     if (r) {

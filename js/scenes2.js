@@ -105,7 +105,7 @@ export const SCENE2 = {
   /* ---------- 6학년 ---------- */
   // 천장에 걸린 날씨 마법이 고장 나 대연회장에 진짜 폭풍이 분다
   storm: { room: 'great', pics: ['cloud'], amb: 'amb_storm', hush: 1, d: 3.8, beat: t => Math.floor((t + 3.2) / 6.4), beatSnd: 'thunder', f(t, s, st) {
-    const { W, H, U } = st, k = 1 - ss(.05, .8, s), q = (t + 3.2) % 6.4, fl = (q < .10 ? 1 : q > .16 && q < .24 ? .7 : 0) * k; return { w: [mix(1, .55, k) + fl * 1.8, mix(1, .16, k)], key: mix(1, .5, k), sprites: k > .01 ? clouds({ W, H, u: U, t }, 1, 1 - k, [.085, .100, .135].map(v => v * (1 + 2.6 * fl)), k) : [], lights: [{ x: W * (.3 + .4 * R1(Math.floor((t + 3.2) / 6.4))), y: H * .08, z: 2.4, col: '190,212,255', pow: 13 * fl }], k, fl };
+    const { W, H, U } = st, k = 1 - ss(.05, .8, s), q = (t + 3.2) % 6.4, fl = st.calm ? 0 : (q < .10 ? 1 : q > .16 && q < .24 ? .7 : 0) * k; return { w: [mix(1, .55, k) + fl * 1.8, mix(1, .16, k)], key: mix(1, .5, k), sprites: k > .01 ? clouds({ W, H, u: U, t }, 1, 1 - k, [.085, .100, .135].map(v => v * (1 + 2.6 * fl)), k) : [], lights: [{ x: W * (.3 + .4 * R1(Math.floor((t + 3.2) / 6.4))), y: H * .08, z: 2.4, col: '190,212,255', pow: 13 * fl }], k, fl };
   }, over(c, t, s, st, W, H, U, o) { if (o.k > .02) { rain({ ctx: c, W, H, u: U, t }, o.k, 240); if (o.fl > .3) { c.save(); const x = W * (.3 + .4 * R1(Math.floor((t + 3.2) / 6.4))); bolt(c, x, -4, x + (R2(Math.floor(t / 6.4)) - .5) * .3 * W, H * .46, .06 * U, '180,206,255', .0042 * U); c.restore(); } } } },
   // 열쇠 구멍이 없는 상자
   chest: { room: 'vault', pics: ['chestopen', 'cloud'], amb: 'amb_drip', d: 3, snd: [[.12, 'coins']], f(t, s, st) {
