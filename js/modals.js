@@ -8,7 +8,7 @@ import { store } from './store.js';
 import { LV, PAY, BONUS, ROUND } from './bank.js';
 import { t, lang } from './lang.js';
 import { have, RATE } from './purse.js';
-import { esc, btn, money, ICON } from './bits.js';
+import { esc, btn, money, soft, ICON } from './bits.js';
 
 const head = s => `<h2 tabindex="-1">${s}</h2>`;
 export const recLive = s => `<p><b>${t.rec.shout(s.title)}</b> ${t.rec.auto}</p><div class="level" role="presentation"><i id="level"></i></div>${btn('recstop', t.rec.stop, { cls: 'go' })}`;
@@ -21,7 +21,7 @@ export const takes = () => [...YEARS, 0].flatMap(ofYear).concat(mine());        
 export const recNow = () => byId[S.recAt] && takes().includes(byId[S.recAt]) ? byId[S.recAt] : takes().find(s => !got(s.id)) || SPELLS[0];
 function rec() {
   const R = t.rec, L = takes(), s = recNow(), own = got(s.id), n = L.filter(q => got(q.id)).length, on = S.rec === s.id, free = L.find(q => !got(q.id) && q !== s);
-  const one = q => btn('recsee', `${got(q.id) ? ICON.ok : ''}<span>${q.title}</span>`, { arg: q.id, on: q === s, cls: got(q.id) ? 'have' : '', label: `${q.title}. ${got(q.id) ? R.has : R.hasnt}` });
+  const one = q => btn('recsee', `${got(q.id) ? ICON.ok : ''}<span>${soft(q.title)}</span>`, { arg: q.id, on: q === s, cls: got(q.id) ? 'have' : '', label: `${q.title}. ${got(q.id) ? R.has : R.hasnt}` });
   const part = (key, name, l) => l.length ? `<details class="yr" data-y="rec${key}"${S.fold[`rec${key}`] ?? l.includes(s) ? ' open' : ''}><summary>${name}<b>${l.filter(q => got(q.id)).length} / ${l.length}</b></summary><div class="names">${l.map(one).join('')}</div></details>` : '';
   return `${head(R.room)}<p class="dim">${R.sum(n, L.length)} ${R.local}</p>
 <div class="card rec focus"><p class="word">${esc(s.title)}</p><p class="dim" lang="en">${esc(lang === 'ko' ? `${s.name}, ${s.pron}` : s.pron)}</p>${on ? recLive(s) : `<p>${own ? R.has : R.hasnt}</p>${S.recNote ? `<p class="hint" role="status">${esc(S.recNote)}</p>` : ''}<div class="row">${btn('rec', own ? R.again : R.go, { arg: s.id, cls: own ? '' : 'go' })}${own ? btn('recplay', R.play, { arg: s.id }) : ''}${btn('speak', R.model, { arg: s.id })}</div>`}

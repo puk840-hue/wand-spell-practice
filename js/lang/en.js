@@ -9,12 +9,13 @@ const cash = (g, s) => [g && many(g, 'Galleon'), s && many(s, 'Sickle')].filter(
 
 export default {
   code: 'en', own: 'English', listen: 'en-US', spells,
-  title: 'Wand Spell Practice', about: 'Wave a wand and say the spell. Practise the order, direction and pronunciation of each spell, then solve missions.',
+  title: 'Wandraw', sub: 'Wand Spell Practice', about: 'Wave a wand and say the spell. Practise the order, direction and pronunciation of each spell, then solve missions.',
   nav: { label: 'Menu', practice: 'Practice', lab: 'Lab', mission: 'Missions', quiz: 'Quiz', book: 'Spells', museum: 'Museum', wand: 'Wand', setup: 'Settings' }, close: 'Close',
   back: { practice: 'Spell list', lab: 'Lab list', mission: 'Mission list', quiz: 'Quiz home', museum: 'Gallery' },
   next: { spell: s => `Learn ${s}`, dark: 'Practise forbidden spells', mission: (y, n) => `Solve Year ${y} missions`, exam: y => `Take the Year ${y} exam`, free: 'Practise any spell', step: ['Spells', 'Missions', 'Exam'], none: 'Not yet' },
   stage: 'Wand practice screen', mute: 'Turn sound off', unmute: 'Turn sound on',
-  fan: 'This is an unofficial fan-made app. All rights to the original works belong to their owners. It is not affiliated with, endorsed by or sponsored by them.',
+  visits: (a, b) => `Visitors today ${a} · Total ${b}`,
+  by: 'Made by', fan: 'This is an unofficial fan-made app. All rights to the original works belong to their owners. It is not affiliated with, endorsed by or sponsored by them.',
   intro: { open: 'Open the doors', wait: 'Lighting the torches', hush: 'Start without sound', lang: 'Language', fail: 'The pictures could not be loaded. Check your internet connection and refresh the page.' },
   mode: {
     title: 'Practice level', ask: 'How would you like to practise?', help: 'About', now: 'You are practising at this level now.', pick: 'Switch to this level',
@@ -37,7 +38,7 @@ export default {
     all: 'You have passed the exams for all seven years. Practise any spell you like.', dark: 'You can practise this spell, but it never appears in a mission.',
   },
 
-  home: { sofar: 'So far', wand: 'Change wand' },
+  home: { sofar: 'So far', wand: 'Change wand', lost: 'Looking for your progress?', move: 'Opened from the home screen, the app keeps its own progress, separate from the browser. Open the app in your browser, save your progress to a file in Settings, then load that file here.' },
   purse: { title: 'Purse', say: cash, now: 'You have', rate: n => `${n} silver Sickles make 1 gold Galleon.`, earn: 'What you earn in the quiz', one: 'Each answer', all: 'All ten right', spend: 'Where to spend it', where: 'Buy exhibits for your museum, unlock new wand parts, or pay for a hint in the quiz.', gift: n => `We put ${n} ${n === 1 ? 'Sickle' : 'Sickles'} in here for the questions you had already answered.` },
   wand: {
     title: 'My wand', swing: 'Draw on the stage with a finger or mouse to swing your wand. Draw the shape of a spell you have learned and it will be cast.', cast: 'Cast a spell', luck: 'Surprise me', which: 'Choose a part',
@@ -207,11 +208,11 @@ export default {
     title: 'Settings', lang: 'Language', track: 'Wand tracking', sticker: 'Sticker', finger: 'Fingertip', touch: 'Draw on screen', about: { sticker: 'Follows the colour of the sticker on the wand tip. Choose a vivid colour that is not in your clothes or background.', finger: 'Follows your index fingertip without a wand. The tracking tool downloads once.', touch: 'Draw on screen with a mouse or finger. The camera stays off.' },
     camOff: 'Turn off camera', recal: 'Register the sticker again', cam: 'Camera', camN: i => `Camera ${i}`, view: 'Practice view', first: 'First person', mirror: 'Camera view', firstText: 'You see the hand holding the wand, with a small camera picture in the corner.', mirrorText: 'Light trails are drawn over your own camera picture.',
     ear: 'Listening for spells', noEar: 'This browser does not support speech recognition, so only the movement is checked. Chrome and Edge can check the spell too.', remic: 'Try the microphone again', speak: 'Say a spell.', quiet: 'Nothing heard yet.', later: 'You can test the microphone here once the wand is ready.', cloud: 'Sound may be sent to your browser’s speech recognition service. Video is processed only on this device.',
-    log: 'Progress', logText: 'Your spells, stars, missions, lab work, quiz, purse and museum are saved only in this browser. Save them to a file to carry on with another device. Your voice recordings are not included.', save: 'Save to a file', load: 'Load a file', saved: 'Your progress was saved to a file.', loaded: n => `Progress loaded and combined with what you had. You have learned ${many(n, 'spell')}.`, bad: 'That is not a progress file from this app.', wipe: 'Erase progress', sure: 'Really erase it',
+    log: 'Progress', logText: 'Your spells, stars, missions, lab work, quiz, purse and museum are saved only in this browser. Save them to a file to carry on with another device. Your voice recordings are not included. The visitor count on the home screen only adds one a day and keeps nothing about who you are.', save: 'Save to a file', load: 'Load a file', saved: 'Your progress was saved to a file.', loaded: n => `Progress loaded and combined with what you had. You have learned ${many(n, 'spell')}.`, bad: 'That is not a progress file from this app.', wipe: 'Erase progress', sure: 'Really erase it',
   },
   live: {
     bigDraw: 'Draw it bigger.', bigSwing: 'Make a bigger swing.', noVoice: 'No spell was heard. Say it clearly while you swing.', heardAs: s => `That sounded like ${q(s)}.`, unclear: 'The pronunciation was not clear.', unclear2: 'The pronunciation was not clear. Say it again, slowly and clearly.', noVoice2: 'No spell was heard. Say it while you swing.', heardNo: (s, w) => `We heard ${q(s)}, but the spell did not work. ${w}`,
-    muted: 'Sound is off. Press the speaker button at the top to turn it on', noFile: 'The voice could not be loaded', heard: s => `Heard: ${s}`,
+    muted: 'Sound is off. Press the speaker button at the top to turn it on', noFile: 'The voice could not be loaded', noRoom: 'The picture could not be loaded. Check your internet connection', heard: s => `Heard: ${s}`,
     calib: 'Tap the sticker on your wand tip', calib2: 'Check that the circle follows the sticker', seen: 'Following your wand tip', lost: 'We cannot see the wand tip', wait: 'Checking your spell', drawing: 'Finish drawing, then let go', drawHere: 'Draw the wand movement on screen', drawDot: 'Start drawing from the orange dot', cast: 'Hold still when you finish', armedV: 'Swing and shout the spell now', armed: 'Swing now', holdAny: 'Hold the wand still where you want to start', holdDot: 'Hold the wand tip on the orange dot',
   },
   cam: { busy: 'Turning on the camera.', cut: 'The camera was disconnected. Please turn it on again.', hand: 'Downloading the hand tracking tool.', noHand: 'The hand tracking tool could not be downloaded. Check your internet connection or use a sticker.', other: 'The camera could not be turned on.', NotAllowedError: 'The camera is blocked. Click the camera icon in the address bar to allow it.', NotFoundError: 'No camera was found.', NotReadableError: 'Another program is using the camera. Close it and try again.', Insecure: 'The camera only works on https addresses or localhost.', pale: 'The colour is pale or dark. A vivid sticker such as bright green or pink works best.', many: 'There is a lot of a similar colour in view. A colour unlike your clothes and background is more accurate.' },

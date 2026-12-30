@@ -7,7 +7,8 @@ let dbp = null, cache = {}; export const have = new Set();
 // 같은 주문도 언어마다 따로 녹음한다. 한국어 녹음의 이름은 예전 그대로 둔다
 const key = id => lang === 'ko' ? id : `${lang}:${id}`; export const got = id => have.has(key(id));
 const db = () => dbp ||= new Promise((ok, no) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(T); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
-const run = (mode, f) => db().then(d => new Promise((ok, no) => { const t = d.transaction(T, mode), q = f(t.objectStore(T)); t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => no(t.error); }));
+const once = (mode, f) => db().then(d => new Promise((ok, no) => { const t = d.transaction(T, mode), q = f(t.objectStore(T)); t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => no(t.error); }));
+const run = (mode, f) => once(mode, f).catch(() => { dbp = null; return once(mode, f); });          // 다른 앱에 다녀온 뒤에는 저장소와 연결이 끊겨 있을 수 있다. 한 번 다시 연다
 export async function list() { try { for (const k of await run('readonly', s => s.getAllKeys())) have.add(k); } catch {} return have; }
 export async function clear() { cache = {}; have.clear(); try { await run('readwrite', s => s.clear()); } catch {} }
 export async function mine(id, ac) {
@@ -25,13 +26,13 @@ export function trim(x, rate) {
   let sum = 0, c = 0, pk = 0; for (const v of y) { const q = Math.abs(v); pk = Math.max(pk, q); if (q > cut * .5) { sum += v * v; c++; } } const g = Math.min(.92 / (pk || 1) * 1.6, .17 / (Math.sqrt(sum / (c || 1)) || 1)); const f = Math.round(rate * .012);
   for (let i = 0; i < y.length; i++) { let v = y[i] * g; v = Math.tanh(v * 1.1) / Math.tanh(1.1) * .92; y[i] = v * Math.min(1, i / f, (y.length - 1 - i) / f); } return y;
 }
-let live = null; export const recording = () => live?.id || null;
+let live = null, turn = 0;          // turn: 마이크를 켜는 사이에 그만두었는지 가려낸다
 export function stop() { live?.finish(); }
-export function cancel() { if (live) { live.drop = true; live.finish(); } }
+export function cancel() { turn++; if (live) { live.drop = true; live.finish(); } }
 // 녹음한다. onlevel(0~1)로 소리 크기를 알려 주고, 말이 끝나면 스스로 멈춘다
 export async function record(spell, onlevel) {
-  const id = key(spell); if (live) cancel(); if (!navigator.mediaDevices?.getUserMedia) throw { name: 'Insecure' };
-  const st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }), ac = context(); duck('rec', .0);
+  const id = key(spell); cancel(); const call = turn; if (!navigator.mediaDevices?.getUserMedia) throw { name: 'Insecure' };
+  const st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); if (call !== turn) { st.getTracks().forEach(t => t.stop()); return null; } const ac = context(); duck('rec', .0);
   const src = ac.createMediaStreamSource(st), an = ac.createAnalyser(); an.fftSize = 1024; src.connect(an); const chunks = [], mr = window.MediaRecorder ? new MediaRecorder(st) : null; if (!mr) { st.getTracks().forEach(t => t.stop()); duck('rec'); throw { name: 'NoRecorder' }; }
   const buf = new Float32Array(1024), t0 = performance.now(); let heard = 0, quiet = 0, top = .02, raf = 0;
   const me = live = { id, drop: false, finish() { if (mr.state !== 'inactive') mr.stop(); } }; mr.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
@@ -40,6 +41,6 @@ export async function record(spell, onlevel) {
     await new Promise((ok, no) => { mr.onstop = ok; mr.onerror = no; mr.start(100); raf = requestAnimationFrame(watch); });
     if (me.drop) return null; const b = await new Promise((ok, no) => new Blob(chunks, { type: mr.mimeType }).arrayBuffer().then(a => ac.decodeAudioData(a, ok, no)));
     const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(b.duration * RATE)), RATE), s = off.createBufferSource(); s.buffer = b; s.connect(off.destination); s.start(); const x = trim((await off.startRendering()).getChannelData(0), RATE); if (!x) throw { name: 'Silent' };
-    const pcm = new Int16Array(x.length); for (let i = 0; i < x.length; i++) pcm[i] = Math.max(-1, Math.min(1, x[i])) * 32767; delete cache[id]; await run('readwrite', s => s.put({ rate: RATE, pcm: pcm.buffer }, id)); have.add(id); return x.length / RATE;
+    const pcm = new Int16Array(x.length); for (let i = 0; i < x.length; i++) pcm[i] = Math.max(-1, Math.min(1, x[i])) * 32767; if (me.drop) return null; delete cache[id]; await run('readwrite', s => s.put({ rate: RATE, pcm: pcm.buffer }, id)); have.add(id); return x.length / RATE;
   } finally { cancelAnimationFrame(raf); src.disconnect(); st.getTracks().forEach(t => t.stop()); duck('rec'); if (live === me) live = null; onlevel?.(0); }
 }

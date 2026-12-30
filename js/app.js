@@ -12,20 +12,22 @@ import { my, setWand, get, PARTS, PRESETS, opened as owns, lack, price, unlock, 
 import { put, earn, pay, coins, RATE } from './purse.js';
 import { item, buy, setOwn, front, pics, touched, gallery, owned } from './museum.js';
 import { TRAIL, SHAPE, MOTE } from './trails.js';
-import { store } from './store.js';
+import { store, stale } from './store.js';
 import { S, NEED, inp, ready, voiceOn, mission, playing, acting, has, can, left, full, year, todo, answers, open, nextMission, quest, task, fits, free, banned, waiting, untried, PASS_AT } from './state.js';
 import * as LAB from './lab.js';
 import { draw as deal, clash, ROUND, SOUNDS, PAY, BONUS } from './bank.js';
 import { deal as paper } from './exam.js';
-import { draw, drawMute, FIRST, lit, narrow, page, recErr, sift, toTop, unfold } from './ui.js';
+import { came, draw, drawMute, FIRST, hold, justTurned, lit, narrow, page, recErr, sift, TAB, toTop, unfold } from './ui.js';
 import { left as undoneAt, PAGE } from './quizui.js';
 import { recNow, takes } from './modals.js';
 import { t as text, lang, setLang, chosen, art } from './lang.js';
 import { download, read } from './saves.js';
 import { reveal, skip, showing } from './reveal.js';
+import { visit } from './visits.js';
 
 const $ = q => document.querySelector(q), Q = new URLSearchParams(location.search);
 const cv = $('#stage'), cx = cv.getContext('2d'), cam = $('#cam'), panel = $('#panel'), dlg = $('#modal'), veil = $('#veil');
+const CAREFUL = !Q.has('test') || Q.has('tap');          // 막 누르는 것을 가려내는지. 시험할 때는 기다리지 않도록 끈다
 const BEAM = ['stupefy', 'expelliarmus', 'incendio', 'aguamenti'];
 // 거의 곧은 동작인지. 카메라에서는 지팡이를 옮기기만 해도 이런 모양이 나오므로 조심해서 받아들인다
 const straight = id => { const p = byId[id].pts; let L = 0; for (let i = 1; i < p.length; i++) L += Math.hypot(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y); return Math.hypot(p[p.length - 1].x - p[0].x, p[p.length - 1].y - p[0].y) > L * .93; };
@@ -59,8 +61,12 @@ function setGate() {
 const ROOM = { intro: 'gate', lab: 'lab', labs: 'lab', home: 'great', quiz: 'great', exam: 'great', quests: 'great' };
 const roomOf = () => S.view === 'museum' ? (S.mu.on === 'room' ? item(S.mu.id).room : 'museum') : S.view === 'mission' ? (playing() ? SCENE[mission().id].room : 'great') : ROOM[S.view] || 'hall';
 const needs = SC => { for (const n of [...SC.pics || [], ...Object.entries(SC.more || {}).flatMap(([id, l]) => has(id) ? l : [])]) stage.sprite(n).catch?.(() => {}); };          // 장면이 바뀌는 순간에 끊기지 않도록 그림을 미리 받는다
+let again = 0;
+function enterRoom() {
+  const r = roomOf(); clearTimeout(again); if (stage && (stage.want !== r || stage.now?.name !== r)) stage.enter(r).catch(e => { console.warn(r, e); if (roomOf() !== r) return; tell(text.live.noRoom); clearTimeout(again); again = setTimeout(enterRoom, 5000); });          // 받지 못하면 알리고, 같은 곳에 있는 동안 다시 받아 본다
+}
 function place() {
-  const r = roomOf(); if (stage && stage.want !== r) stage.enter(r).catch(e => { console.warn(r, e); });
+  enterRoom();
   if (S.view === 'intro') return; const M = playing() && SCENE[mission().id];
   if (M && stage) needs(M);
   if (S.view === 'museum' && stage) for (const n of pics(S.mu)) stage.sprite(n).catch?.(() => {});
@@ -110,8 +116,8 @@ function gain(id) {
 }
 // 획득한 주문의 카드가 주문책에 꽂히는 장면. 효과가 끝난 뒤에 나온다
 function celebrate() {
-  const n = S.news; if (!n || n.on) return false; const s = byId[n.id], from = pose ? { x: pose.x * U / W, y: pose.y * U / H } : { x: .5, y: .6 };
-  fx.stop(); auto = pend = null; $('#toast').hidden = true; A.sfx('card', { vol: .9 });
+  if (showing()) { skip(); return true; } const n = S.news; if (!n || n.on) return false; const s = byId[n.id], from = pose ? { x: pose.x * U / W, y: pose.y * U / H } : { x: .5, y: .6 };
+  fx.stop(); auto = pend = null; $('#toast').hidden = true; A.sfx('card', { vol: .9 }); hold();
   reveal(s, from, () => { if (S.news !== n) return; n.on = true; draw(); reach('.won + .row .go'); if (n.y) { A.sfx('solve', { vol: .8 }); toast(text.school.done(n.y), '#ffd98a'); } sync(); });
   return true;
 }
@@ -144,13 +150,13 @@ function settleMission(now, end) {
   if (task()) { done(true, now, 600); examMark(id); cast(id); return; }
   const hit = fits(m, id);
   S.note = hit ? '' : off(m, id);
-  if (hit) S.fixing = true;
+  if (hit) credit();
   done(true, now, 600); cast(id, true, hit);
 }
 const off = (m, id) => text.missions[m.id].wrong[id] || text.mission.same(byId[id].title);          // 맞지 않는 주문을 썼을 때 벌어지는 일
 /* ---------- 발동: 목소리가 먼저 나가고, 외침이 절정에 이를 때 효과가 터진다 ---------- */
 const speaks = () => A.mix.cast && (S.mode !== 'adv' || S.view === 'quiz' || A.mix.castAdv);
-const utter = (id, o = {}) => { voice.stop(); return A.say(id, { ...o, ...(byId[id].year !== null ? {} : { who: 'w' }), done() { voice.reset(); sync(); } }); };      // 주문책에만 있는 주문은 여자 목소리뿐이다
+const utter = (id, o = {}) => { voice.stop(); return A.say(id, { ...o, ...(byId[id].year !== null ? {} : { who: 'w' }), start() { voice.stop(); }, done() { voice.reset(); sync(); } }); };      // 주문책에만 있는 주문은 여자 목소리뿐이다
 function cast(id, aimed, hit, quiet) {
   const p = pend = { id, aimed, hit, at: performance.now() + (quiet || !speaks() ? 0 : 1100) };
   if (p.at > performance.now() + 1) utter(id).then(d => { if (pend === p) p.at = performance.now() + Math.min(750, d * 550); });
@@ -162,10 +168,9 @@ function fire() {
 }
 const SPARK = { light: '255,236,170', elem: '255,150,70', fight: '255,96,72', guard: '120,190,255', dark: '110,255,140', heal: '150,255,205', move: '255,220,140', find: '160,225,255', change: '232,160,255', thing: '255,204,128', bind: '196,204,255', mind: '190,150,255', prank: '255,160,212', undo: '226,238,255' };
 const target = (id, o) => fx.to(id, W, H) || (BEAM.includes(id) ? { x: o.x < W / 2 ? W * .7 : W * .3, y: H * .34 } : { x: W / 2, y: H / 2 });
-function solve() {
-  const m = mission(), n = Math.max(1, { beg: 1, mid: 2, cam: 2, adv: 3 }[S.mode] - S.hint); S.fixing = false; S.fix = 1; A.sfx('solve', { vol: .8 });
-  S.solved[m.id] = Math.max(S.solved[m.id] || 0, n); store.set('solved', S.solved); draw(); reach('.done + .row .go');
-}
+// 맞는 주문이 나간 순간에 바로 적어 둔다. 장면이 끝나기 전에 다른 화면으로 가도 푼 것으로 남는다
+function credit() { const id = mission().id, n = Math.max(1, { beg: 1, mid: 2, cam: 2, adv: 3 }[S.mode] - S.hint); S.fixing = true; S.solved[id] = Math.max(S.solved[id] || 0, n); store.set('solved', S.solved); }
+function solve() { S.fixing = false; S.fix = 1; A.sfx('solve', { vol: .8 }); draw(); reach('.done + .row .go'); }
 /* ---------- 초급: 보기에서 고르기 ---------- */
 // 고른 주문의 동작을 화면 속 손이 대신 그린 뒤 발동한다. 목소리는 동작과 함께 시작한다
 function perform(id, then) { fx.stop(); $('#toast').hidden = true; mark = null; auto = { s: byId[id], t: 0, d: demoLen(byId[id]) * .5, then }; A.sfx('swing', { vol: .5 }); if (speaks()) utter(id); }
@@ -192,7 +197,7 @@ function setOpts() {
 }
 function choose(id) {
   if (busy() || S.fixing || S.fix) return; const m = mission(), hit = fits(m, id); S.note = ''; if (!has(id)) { S.out.push(id); S.note = barred(id); A.sfx('miss', { vol: .7 }); draw(); return; }
-  if (hit) S.fixing = true; else S.out.push(id); draw(); perform(id, () => { if (!hit) { S.note = off(m, id); draw(); } cast(id, true, hit, true); });
+  if (hit) credit(); else S.out.push(id); draw(); perform(id, () => { if (!hit) { S.note = off(m, id); draw(); } cast(id, true, hit, true); });
 }
 // 고른 궤적을 바로 보여 준다: 손이 물결을 하나 긋는다
 const WAVE = { pts: Array.from({ length: 60 }, (_, i) => { const t = i / 59; return { x: 6 + 88 * t, y: 52 - 34 * Math.sin(t * 6.283) }; }) };
@@ -200,12 +205,13 @@ function wave() { if (busy()) return; still(); auto = { s: WAVE, t: 0, d: 1.35, 
 /* ---------- 학년 시험 ---------- */
 function examStart() { S.x = { ...S.x, on: 'play', list: paper(S.x.y), i: 0, won: false }; examShow(); }
 function examShow() { S.note = ''; go(); for (const q of S.x.list.slice(S.x.i, S.x.i + 2)) warm(q.id); }
-// 한 문제에 답은 한 번뿐이다. 알아볼 수 없는 동작은 여기까지 오지 않는다
-function examMark(id) { const q = task(); q.pick = id; q.ok = q.ans.includes(id); S.note = ''; A.sfx(q.ok ? 'star' : 'miss', { vol: .75 }); draw(); reach('[data-act=xnext]'); }
+// 한 문제에 답은 한 번뿐이다. 알아볼 수 없는 동작은 여기까지 오지 않는다. 점수는 마지막 문제에 답한 순간에 바로 적어 둔다. 결과를 보지 않고 나가도 합격이 남는다
+const score = X => X.list.filter(q => q.ok).length;
+function examMark(id) { const X = S.x, q = task(); q.pick = id; q.ok = q.ans.includes(id); S.note = ''; if (X.list.every(x => x.pick !== null)) { S.pass[X.y] = Math.max(S.pass[X.y] || 0, score(X)); store.set('exam', S.pass); } A.sfx(q.ok ? 'star' : 'miss', { vol: .75 }); draw(); reach('[data-act=xnext]'); }
 function examPick(id) { if (busy() || task()?.pick !== null) return; examMark(id); perform(id, () => cast(id, false, false, true)); }
 function examNext() {
   const X = S.x; if (!task() || task().pick === null) return; if (X.i + 1 < X.list.length) { X.i++; return examShow(); }
-  const n = X.list.filter(q => q.ok).length; X.on = 'end'; X.won = n >= PASS_AT; X.t = 0; S.pass[X.y] = Math.max(S.pass[X.y] || 0, n); store.set('exam', S.pass); go(); A.sfx(X.won ? 'medal' : 'page', { vol: .9 });
+  X.on = 'end'; X.won = score(X) >= PASS_AT; X.t = 0; go(); A.sfx(X.won ? 'medal' : 'page', { vol: .9 });
 }
 // 합격하면 메달이 위에서 내려와 흔들리다 멈춘다
 function medal(o, dt) {
@@ -238,18 +244,19 @@ const knobs = (c, b) => LAB.ways(S.study).forEach((p, i) => knob(c, inBox(p, b),
 const now3 = () => S.z.list[S.z.i], still = () => { fx.stop(); A.shut(); A.hush(); $('#toast').hidden = true; auto = pend = mark = null; };          // still: 하던 시연과 효과를 멈춘다
 function quizStart(wrong) { still(); S.z = { on: 'play', list: deal(S.log.seen, { wrong, mute: A.mix.mute || !A.mix.voice, lv: S.lv }), lv: S.lv, i: 0, top: false, bonus: 0, spent: 0 }; quizShow(); }
 function quizShow() { clock = 0; const q = now3(); draw(); for (const x of S.z.list.slice(S.z.i, S.z.i + 2)) if (SOUNDS.includes(x.t)) A.load(voiceOf(x.s)); if (fx.has(q.s)) A.load(q.s); if (SOUNDS.includes(q.t) && q.pick === null) hear(q.s); }
-function hear(id) { if (A.mix.mute) return tell(text.live.muted); utter(id, { who: 'wizard' }).then(d => { if (!d) tell(text.live.noFile); }); }
-const quizOn = () => S.view === 'quiz' && S.z.on === 'play' && !S.modal;
+function hear(id) { if (A.mix.mute) return tell(text.live.muted); utter(id, { who: 'wizard' }).then(d => { if (d === 0) tell(text.live.noFile); }); }
+const quizOn = () => S.view === 'quiz' && S.z.on === 'play' && !S.modal, rights = () => S.z.list.filter(q => q.pick === q.hit).length;
 // 답을 고르면 돈을 받고, 공책에 적는다: [푼 때(분), 푼 횟수, 틀린 횟수, 틀렸을 때 고른 답]
 function quizPick(i) {
   const Z = S.z, q = now3(); if (!quizOn() || q.pick !== null || !q.opts[i] || q.cut.includes(i)) return; const ok = i === q.hit, [, n = 0, w = 0] = S.log.note[q.id] || [];
-  q.pick = i; S.log.seen[q.id] = ok ? 1 : 0; S.log.note[q.id] = [Math.floor(Date.now() / 6e4), n + 1, w + (ok ? 0 : 1), ...(ok ? [] : [q.opts[i].s])]; store.set('quiz', S.log);
+  q.pick = i; S.log.seen[q.id] = ok ? 1 : 0; S.log.note[q.id] = [Math.floor(Date.now() / 6e4), n + 1, w + (ok ? 0 : 1), ...(ok ? [] : [q.opts[i].s])];
+  if (Z.list.length === ROUND && Z.list.every(x => x.pick !== null)) { const n = rights(); Z.top = S.log.rounds > 0 && n > S.log.best; S.log.best = Math.max(S.log.best, n); S.log.rounds++; } store.set('quiz', S.log);          // 마지막 답을 고른 순간에 바로 적는다
   if (ok) { earn(q.paid = PAY[Z.lv]); if (Z.list.length === ROUND && Z.list.every(x => x.pick === x.hit)) earn(Z.bonus = BONUS[Z.lv]); }
   A.shut(); clock = 0; draw(); reach('[data-act=znext]'); if (ok) { A.sfx('star', { vol: .75 }); A.sfx('coins', { vol: .4, wait: .12 }); cast(q.s, false, false, SOUNDS.includes(q.t)); } else A.sfx('miss', { vol: .7 });
 }
 function quizNext() {
   const Z = S.z; if (!quizOn() || now3().pick === null) return; still(); if (Z.i + 1 < ROUND) { Z.i++; return quizShow(); }
-  const n = Z.list.filter(q => q.pick === q.hit).length; Z.top = S.log.rounds > 0 && n > S.log.best; S.log.best = Math.max(S.log.best, n); S.log.rounds++; store.set('quiz', S.log); quizEnd(n >= 7);
+  quizEnd(rights() >= 7);
 }
 // 결과: 이번에 번 돈이 탁자 위로 쏟아진다
 function quizEnd(good) { const Z = S.z, n = Z.list.reduce((k, q) => k + q.paid, 0) + Z.bonus, { g, s } = coins(n); Z.on = 'end'; Z.t = 0; spill = [...Array(g).fill('galleon'), ...Array(s).fill('sickle')]; for (const k of ['galleon', 'sickle']) stage?.sprite(k); draw(); A.sfx(good ? 'solve' : 'page', { vol: .8 }); if (n) A.sfx('coins', { vol: .8, wait: .5 }); }
@@ -280,44 +287,54 @@ function pat(p) { const i = touched(stage, p.x, p.y), id = front(S.mu)[i]; if (!
 const voiceOf = id => A.file(id, byId[id].year !== null && A.mix.who === 'm' ? 'm' : 'w');
 const warm = id => { if (fx.has(id)) A.load(id); A.load(voiceOf(id)); fx.fetch(id, stage); };          // 곧 쓸 소리와 그림을 미리 받아 둔다
 let toastT = 0;
-function toast(msg, col) { const t = $('#toast'); t.textContent = msg; t.classList.toggle('long', msg.length > (lang === 'ko' ? 16 : 22)); t.style.setProperty('--c', col); t.hidden = false; t.classList.remove('in'); void t.offsetWidth; t.classList.add('in'); toastT = performance.now() + 2100; }
+function toast(msg, col) {
+  const t = $('#toast'), em = Math.max(...msg.split(' ').map(w => [...w].reduce((n, c) => n + (c > '\u1100' ? 1 : .6), 0)));          // 가장 긴 낱말이 몇 글자 너비인지. 좁은 무대에서 이름이 끊기지 않게 글자를 줄인다
+  t.textContent = msg; t.style.setProperty('--m', `${(W * .84 / em).toFixed(1)}px`); t.classList.toggle('long', msg.length > (lang === 'ko' ? 16 : 22)); t.style.setProperty('--c', col); t.hidden = false; t.classList.remove('in'); void t.offsetWidth; t.classList.add('in'); toastT = performance.now() + 2100; }
 function heard(t) { const h = $('#heard'); h.hidden = !t; h.textContent = t ? text.live.heard(t) : ''; }
 const tell = (msg, ms = 3600) => { flash = { msg, until: performance.now() + ms }; };
 voice.onheard = t => { heard(t); const mic = $('#mic'); if (mic) mic.textContent = `“${t}”`; if (wait) settle(performance.now()); };
 voice.onfail = e => { S.voiceErr = e; sync(); draw(); };
 
 /* ---------- 카메라와 입력 ---------- */
+let opening = 0, lock = null;          // opening: 카메라를 켠 차례. 켜는 사이에 끄거나 다시 켜면 앞의 것은 버린다
+const awake = () => { if (camOn() && !document.hidden) navigator.wakeLock?.request('screen').then(l => { if (camOn()) lock = l; else l.release(); }).catch(() => {}); };          // 카메라를 쓰는 동안에는 화면이 꺼지지 않게 한다
 async function openCam(id) {
-  S.err = ''; S.busy = 'busy'; draw();
+  closeCam(); const me = opening, old = () => me !== opening; S.err = ''; S.busy = 'busy'; draw();
   try {
     if (!navigator.mediaDevices?.getUserMedia) throw { name: 'Insecure' };
-    closeCam(); const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { ...(id ? { deviceId: { exact: id } } : { facingMode: 'user' }), width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } } });
-    if (S.mode !== 'cam' && S.mode !== 'adv') { s.getTracks().forEach(t => t.stop()); S.busy = ''; draw(); return; }      // 켜는 사이에 모드를 바꿨다
-    cam.srcObject = s; S.cam = true; await cam.play();
+    const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { ...(id ? { deviceId: { exact: id } } : { facingMode: 'user' }), width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } } });
+    if (old()) return s.getTracks().forEach(t => t.stop());
+    cam.srcObject = s; S.cam = true; await cam.play(); if (old()) return;
     s.getVideoTracks()[0].onended = () => { closeCam(); S.ready = false; S.err = 'cut'; sync(); draw(); };
     S.cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); S.camId = s.getVideoTracks()[0].getSettings().deviceId;
-    navigator.wakeLock?.request('screen').catch(() => {});
-    if (inp() === 'finger') { if (!finger) { S.busy = 'hand'; draw(); const f = new FingerTracker(); await f.load(); finger = f; } S.ready = true; }
+    if (old()) return; awake();
+    if (inp() === 'finger') { if (!finger) { S.busy = 'hand'; draw(); const f = new FingerTracker(); await f.load(); finger = f; if (old()) return; } S.ready = true; }
     else if (color.color) S.ready = true; else { S.calib = true; S.picked = null; }
   } catch (e) {
-    S.err = text.cam[e?.name] ? e.name : camOn() ? 'noHand' : 'other'; S.ready = false;
+    if (old()) return; S.err = text.cam[e?.name] ? e.name : camOn() ? 'noHand' : 'other'; S.ready = false;
   }
   S.busy = ''; clear(); sync(); draw();
 }
-function closeCam() { cam.srcObject?.getTracks().forEach(t => { t.onended = null; t.stop(); }); cam.srcObject = null; S.cam = false; tip = null; tail = []; vt = -1; smooth.reset(); }
+function closeCam() { opening++; S.busy = ''; lock?.release().catch(() => {}); lock = null; cam.srcObject?.getTracks().forEach(t => { t.onended = null; t.stop(); }); cam.srcObject = null; S.cam = false; tip = null; tail = []; vt = -1; smooth.reset(); }
 function sync() {
+  const mic = S.mode === 'adv' || !!S.rec; if (mic) A.session(true);          // 아이폰에서는 마이크를 켜기 전에 바꿔 두어야 한다
   const on = !document.hidden && voiceOn() && ready() && !S.calib && !S.rec && !A.talkingNow() && (acting() || S.view === 'setup' || !!fx.now); if (on) voice.start(); else voice.stop();
-  A.duck('mic', on && S.view !== 'intro' ? .3 : undefined);          // 듣는 동안에는 음악을 줄인다
+  if (!mic) A.session(false); A.duck('mic', on && S.view !== 'intro' ? .3 : undefined);          // 듣는 동안에는 음악을 줄인다
 }
-document.addEventListener('visibilitychange', sync);
+document.addEventListener('visibilitychange', () => { sync(); awake(); });
+// 다른 창에서 기록이 바뀌었으면 새로 연다. 그대로 쓰면 이 창의 예전 기록이 새 기록을 덮어쓴다
+const newest = () => { if (!document.hidden && stale()) location.reload(); };
+document.addEventListener('visibilitychange', newest); addEventListener('pageshow', newest); addEventListener('focus', newest);
 
 const spot = e => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+let hand = null;          // 그리고 있는 손가락. 다른 손가락이 함께 닿아도 선이 튀지 않는다
+cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('pointerdown', e => {
-  A.unlock(); const p = spot(e); if (S.view === 'intro') { if (gateAt !== null) gateAt = Math.max(gateAt, 4.4); return; }
+  if (!e.isPrimary || e.button) return; A.unlock(); const p = spot(e); if (S.view === 'intro') { if (gateAt > .8) gateAt = Math.max(gateAt, 4.4); return; }          // 문이 열리는 동안 누르면 건너뛴다. ‘문 열기’를 두 번 누른 것은 치지 않는다
   if (S.calib && camOn()) { const v = toVideo(p.x, p.y); S.picked = color.pick(cam, v.x, v.y); draw(); return; }
   if (S.view === 'museum') { if (S.mu.on === 'room') { hover = { x: p.x / U, y: p.y / U }; cv.setPointerCapture(e.pointerId); } else if (stage) press = p; return; }
   if (S.view === 'lab' ? busy() : S.view === 'wand' ? S.calib || busy() || wait : inp() !== 'touch' || !acting() || busy() || wait) return;
-  cv.setPointerCapture(e.pointerId); voice.mark(); heard(''); S.soft = ''; mark = null; A.sfx('swing', { vol: .45 });
+  cv.setPointerCapture(hand = e.pointerId); voice.mark(); heard(''); S.soft = ''; mark = null; A.sfx('swing', { vol: .45 });
   tip = { x: p.x / U, y: p.y / U }; drawing = [{ ...tip, t: e.timeStamp }];
 });
 let press = null;          // 박물관에서 전시품을 누른 자리. 화면을 밀어 올리는 손짓과 가른다
@@ -325,11 +342,11 @@ cv.addEventListener('click', e => { if (!press || !onShow() || !stage) return; c
 cv.addEventListener('pointerleave', () => { hover = null; });
 cv.addEventListener('pointermove', e => {
   if (e.pointerType === 'mouse' || (S.view === 'museum' && S.mu.on === 'room')) { const p = spot(e); hover = { x: p.x / U, y: p.y / U }; }
-  if (!drawing) return;
+  if (!drawing || e.pointerId !== hand) return;
   for (const q of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) { const p = spot(q); tip = { x: p.x / U, y: p.y / U }; drawing.push({ ...tip, t: q.timeStamp }); }
 });
-const lift = () => { if (!drawing) return; const p = drawing; drawing = null; if (S.view === 'lab') traced(p); else onEnd(p); };
-cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', () => { drawing = null; });
+const lift = e => { if (!drawing || e.pointerId !== hand) return; const p = drawing; drawing = null; if (S.view === 'lab') traced(p); else onEnd(p); };
+cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', e => { if (e.pointerId === hand) drawing = null; });
 
 /* ---------- 무대 위에 덧그리는 것 ---------- */
 const line = (c, p, col, w) => { if (p.length < 2) return; c.strokeStyle = col; c.lineWidth = w; c.lineCap = c.lineJoin = 'round'; c.beginPath(); p.forEach((q, i) => c[i ? 'lineTo' : 'moveTo'](q.x, q.y)); c.stroke(); };
@@ -388,9 +405,10 @@ function sprinkle(dt, p, rate) {
 }
 
 /* ---------- 첫 화면: 문이 열리고 안으로 들어간다 ---------- */
-let tuned = false;
+let tuned = false, knocked = false, lid = 0, lidT = 0;          // lid: 첫 화면의 단추가 시작되는 높이. 제목은 그 위 빈자리에 들어가게 맞춘다
 function gateStep(dt, o, P) {
-  const t = gateAt, w = Math.min(W * .88, H * 1.1, 840), a = t === null ? 1 : 1 - io(t / .8), name = art('title'), [tw, th] = stage?.meta?.[name]?.px || [1180, 453], T = { name, x: W / 2, y: H * (W < H ? .27 : .29) - (1 - a) * U * .05, h: w * th / tw }; $('#intro').classList.toggle('gone', t !== null);
+  const t = gateAt; lidT -= dt; if (t === null && lidT <= 0) { lidT = .25; lid = ($('#intro.first .tongue') || $('#intro .go')).offsetTop; }
+  const a = t === null ? 1 : 1 - io(t / .8), name = art('title'), [tw, th] = stage?.sprites?.[name]?.got?.px || [1180, 515], w = Math.min(W * .88, H * 1.1, 840, Math.max(60, lid - 22) * tw / th), h = w * th / tw, T = { name, x: W / 2, y: Math.max(h / 2 + 6, Math.min(H * (W < H ? .27 : .29), lid - 12 - h / 2)) - (1 - a) * U * .05, h }; $('#intro').classList.toggle('gone', t !== null);
   if (a > .01) o.sprites.push({ ...T, x: T.x + (W / 2 - P.x) * .012, y: T.y + w * .016, a: a * .62, tint: [0, 0, 0] }, { ...T, f: clamp(P.x / W) * 4, a, lum: .62, lit: .55 });      // 그림자와 글자
   if (t === null) { if (stage?.now) veiled = Math.max(0, veiled - dt * .9); return; } gateAt += dt; const f = clamp((t - .5) / 3.05); o.door = io(f);
   if (stage && !calm) { stage.focus = [.5, .40]; stage.zoom = 1 + 1.7 * io((t - 1.3) / 3.6) ** 1.4; }
@@ -398,7 +416,7 @@ function gateStep(dt, o, P) {
 }
 function enterHall() { gateAt = null; if (stage) { stage.zoom = 1; stage.focus = [.5, .5]; } veiled = 1; show('home'); size(); }
 async function openGate(quiet) {
-  if (gateAt !== null || !S.loaded) return; A.setMix({ mute: !!quiet }); drawMute(); A.unlock(); tuned = false; if (!quiet) await Promise.race([A.load('gate'), new Promise(r => setTimeout(r, 900))]);
+  if (knocked || !S.loaded) return; knocked = true; A.setMix({ mute: !!quiet }); drawMute(); A.unlock(); tuned = false; if (!quiet) await Promise.race([A.load('gate'), new Promise(r => setTimeout(r, 900))]);
   if (!stage?.now) return enterHall(); gateAt = 0; A.sfx('gate');
 }
 
@@ -449,7 +467,7 @@ function step(now, dt) {
   if (shown) { demo(c, who, b, t, shown); if ((who === S.spell || S.view === 'book') && !chant) lit(shown.z); }
   else if (!S.calib && !busy()) {
     if (S.view === 'practice' && ready() && !beg && !showing() && !(toastT && S.news?.on)) { if (S.step === 'trace') guide(c, S.spell, b); if (inp() !== 'touch' || !drawing) startDot(c, inBox(S.spell.pts[0], b), b.s * .028, clock); }
-    if (playing() && S.hint >= 3 && !S.fix) { const z = U * .32, x = my.hand === 'left' ? W - z - U * .05 : U * .05, y = U * .10, d = { x: x + z * .16, y: y + z * .15, s: z * .68 }, h = byId[answers(mission())[0]]; c.fillStyle = 'rgba(20,11,5,.80)'; c.beginPath(); c.roundRect(x, y, z, z, 6); c.fill(); c.strokeStyle = '#b8872f'; c.lineWidth = 2; c.stroke(); demo(c, h, d, clock, demoAt(h, d, clock)); }
+    if (playing() && S.hint >= 3 && !S.fix) { const z = U * .32, x = my.hand === 'left' ? W - z - U * .05 : U * .05, y = U * .10, d = { x: x + z * .16, y: y + z * .15, s: z * .68 }, h = byId[answers(mission())[0]]; c.fillStyle = 'rgba(20,11,5,.80)'; c.beginPath(); (c.roundRect || c.rect).call(c, x, y, z, z, 6); c.fill(); c.strokeStyle = '#b8872f'; c.lineWidth = 2; c.stroke(); demo(c, h, d, clock, demoAt(h, d, clock)); }
   }
   if (S.view === 'lab' && inRoom && !busy()) knobs(c, b);
   if (chant) { const z = (now - chant.t0) / 1000 / chant.d; lit(z); if (z > 1.25) chant = null; }
@@ -491,7 +509,7 @@ function pictures() {
 function swatch(n) { const c = n.getContext('2d'), w = n.width, h = n.height, p = Array.from({ length: 40 }, (_, i) => { const t = i / 39; return { x: w * (.12 + .76 * t), y: h * (.56 - .24 * Math.sin(t * 6.283)) }; }), g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#2b1c2c'); g.addColorStop(1, '#120a10'); c.fillStyle = g; c.fillRect(0, 0, w, h); TRAIL[n.dataset.trail](c, p, get(my, 'glow')[0], h * 1.9, 2.6); }
 
 /* ---------- 누르는 것들 ---------- */
-function go() { fx.stop(); skip(true); S.news = null; $('#toast').hidden = true; S.fixing = false; if (S.rec) R.cancel(); S.recNote = ''; A.shut(); A.hush(); clear(); motes = []; place(); sync(); draw(); }
+function go() { fx.stop(); skip(true); S.news = null; $('#toast').hidden = true; if (S.fixing) { S.fixing = false; S.vis = 0; S.mem = {}; } untape(); S.recNote = ''; A.shut(); A.hush(); clear(); motes = []; place(); sync(); draw(); }
 function setMission(i) { S.m = i; S.hint = 0; S.fix = 0; S.vis = 0; S.mem = {}; S.note = ''; clock = 0; if (open(mission())) { setOpts(); answers(mission()).forEach(warm); } go(); }
 // 화면을 옮긴다
 function show(v) {
@@ -503,14 +521,20 @@ function tab(v) {
   S.fold = {}; S.from = S.find = S.cat = S.open = S.leaf = ''; S.part = 'preset'; S.z.on = 'home'; S.mu = { on: 'hall', id: '', sec: 'life' }; if (v === 'lab') study((untried() || S.study).id); show(FIRST[v] || v); panel.scrollTop = 0; toTop();
 }
 const settleOn = id => { S.spell = byId[id]; store.set('spell', id); };          // 연습할 주문을 고른다
+let taping = 0;          // 녹음한 차례. 마이크를 켜는 사이에 창을 닫으면 그 녹음은 버린다
+const untape = () => { if (!S.rec) return; taping++; S.rec = null; R.cancel(); };
 async function record(id) {
-  if (S.rec) return; A.unlock(); S.recNote = ''; S.rec = id; A.shut(); sync(); draw(); const first = !R.have.size;
+  if (S.rec) return; const me = ++taping; A.unlock(); S.recNote = ''; S.rec = id; A.shut(); sync(); draw(); const first = !R.have.size;
   try {
-    const d = await R.record(id, v => { const e = $('#level'); if (e) e.style.transform = `scaleX(${v.toFixed(3)})`; });
+    const d = await R.record(id, v => { const e = $('#level'); if (e) e.style.transform = `scaleX(${v.toFixed(3)})`; }); if (me !== taping) return;
     if (d) { if (first || A.mix.who !== 'me') A.setMix({ who: 'me', cast: true }); S.recNote = text.rec.done(byId[id].title); A.say(id, { who: 'me', done: sync }); }
-  } catch (e) { S.recNote = recErr(e); }
+  } catch (e) { if (me !== taping) return; S.recNote = recErr(e); }
   S.rec = null; sync(); draw();
 }
+// 되돌릴 수 없는 일은 두 번 눌러야 한다. 빠르게 이어서 누른 것은 확인으로 치지 않으므로, 막 누르다가 지워지는 일은 없다
+let asked = 0;
+function sure(k) { const now = performance.now(), quick = CAREFUL && now - asked < 700; asked = now; if (S.sure !== k) { S.sure = k; draw(); return false; } return !quick; }
+let saved = -1e9;
 const ACT = {
   open: () => openGate(false), hush: () => openGate(true),
   step(k) { S.step = k; clock = 0; go(); if (k === 'quiz') { S.q = null; newQuiz(); draw(); } },
@@ -531,20 +555,20 @@ const ACT = {
   use(id) { const L = MISSIONS.map((m, i) => i).filter(i => fits(MISSIONS[i], id) && open(MISSIONS[i])), i = L.find(i => !S.solved[MISSIONS[i].id]) ?? L[0]; if (i >= 0) S.m = i; show('mission'); },
   enter(y) { const L = MISSIONS.map((m, i) => i).filter(i => MISSIONS[i].y === +y && open(MISSIONS[i])), i = L.find(i => !S.solved[MISSIONS[i].id]) ?? L[0]; if (i === undefined) return ACT.tab('mission'); S.m = i; show('mission'); },
   exam(y) { S.x = { on: 'home', y: +y, list: [], i: 0 }; stage?.sprite('medal'); show('exam'); }, xstart: examStart, xpick: examPick, xnext: examNext, xskip() { if (task()?.pick === null && !busy()) { clear(); examMark(''); } },
-  xquit() { if (S.sure !== 'exam' && S.x.list.some(q => q.pick !== null)) { S.sure = 'exam'; return draw(); } still(); ACT.exam(S.x.y); },
+  xquit() { if (S.x.list.some(q => q.pick !== null) && !sure('exam')) return; still(); ACT.exam(S.x.y); },
   mnext() { const i = nextMission(); if (i < 0 || S.solved[MISSIONS[i].id]) return ACT.tab('mission'); setMission(i); },          // 풀 수 있는 미션을 모두 풀었으면 목록으로
   skip: () => skip(),
-  save() { download(); S.logNote = text.setup.saved; draw(); }, load() { $('#file').click(); },
-  mode(k) { if (k === S.mode) return; S.mode = k; S.modal = ''; store.set('mode', k); if (k === 'beg' || S.step === 'quiz') S.step = 'demo'; S.voiceErr = S.err = ''; S.sure = false; if ((k === 'beg' || k === 'mid') && S.cam) { closeCam(); S.ready = S.calib = false; } go(); },
+  save() { if (performance.now() - saved < 1500) return; saved = performance.now(); download(); S.logNote = text.setup.saved; draw(); }, load() { $('#file').click(); },
+  mode(k) { if (k === S.mode) return; S.mode = k; S.modal = ''; store.set('mode', k); if (k === 'beg' || S.step === 'quiz') S.step = 'demo'; S.voiceErr = S.err = ''; S.sure = false; if ((k === 'beg' || k === 'mid') && (S.cam || S.busy)) { closeCam(); S.ready = S.calib = false; } go(); },
   look(k) { S.look = k; store.set('look', k); draw(); }, pick(id) { S.open = ''; S.leaf = id; clock = 0; warm(id); A.sfx('page', { vol: .5 }); draw(); },
   zstart: k => quizStart(k === 'wrong'), zpick: i => quizPick(+i), znext: quizNext, zhear: () => hear(now3().s), zhint: hintBuy, zlv(k) { S.lv = k; store.set('quizlv', k); draw(); },
   zgo() { const i = undoneAt(); if (i < 0) return quizStart(); still(); S.z.on = 'play'; S.z.i = i; quizShow(); }, zback() { still(); if (S.z.i > 0) { S.z.i--; return quizShow(); } S.z.on = 'home'; draw(); },
-  zquit() { if (S.sure !== 'quiz' && S.z.list.some(q => q.pick !== null)) { S.sure = 'quiz'; return draw(); } S.sure = false; quizQuit(); },
+  zquit() { if (S.z.list.some(q => q.pick !== null) && !sure('quiz')) return; S.sure = false; quizQuit(); },
   znotes(k) { still(); S.z.on = 'notes'; ACT.ztab(k); }, ztab(k) { S.z.tab = k; S.z.show = PAGE; draw(); }, zmore() { S.z.show = (S.z.show || PAGE) + PAGE; draw(); }, zret() { show('quiz'); },
   // 퀴즈의 결과나 공책에서 주문책으로. 돌아올 수 있게 온 곳을 적어 둔다
   peek(id) { const from = S.view === 'quiz' ? 'quiz' : ''; still(); S.fold = {}; S.find = S.cat = S.open = S.leaf = ''; S.from = from; S[PLAY.includes(byId[id]) ? 'leaf' : 'open'] = id; A.sfx('page', { vol: .5 }); show('book'); if (S.open) panel.querySelector(`.lore[data-id="${id}"]`)?.scrollIntoView({ block: 'center' }); },
   wing(k) { S.mu.sec = k; draw(); }, see(id) { A.sfx('page', { vol: .5 }); see(id); }, play() { S.mu.new = false; draw(); play(); }, buy: take, walk() { S.mu.on = 'room'; S.mu.new = false; A.sfx('whish', { vol: .7 }); go(); },
-  modal(k) { S.modal = k; S.sure = false; S.recNote = ''; if (k === 'rec') S.recAt = recNow().id; draw(); }, close() { if (S.rec) R.cancel(); S.modal = S.recNote = ''; S.sure = false; A.shut(); draw(); },
+  modal(k) { S.modal = k; S.sure = false; S.recNote = ''; if (k === 'rec') S.recAt = recNow().id; draw(); }, close() { untape(); S.modal = S.recNote = ''; S.sure = false; A.shut(); sync(); draw(); },
   recsee(id) { if (S.rec) return; S.recAt = id; S.recNote = ''; draw(); dlg.querySelector('.focus')?.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' }); }, recstep(n) { const L = takes(); ACT.recsee(L[(L.indexOf(recNow()) + +n + L.length) % L.length].id); },
   answer, choose, replay, next() { if (celebrate()) return; if (free(S.spell) && !waiting().length) return tab('lab'); still(); newQuiz(); draw(); toTop(); }, remic() { S.voiceErr = ''; sync(); draw(); },
   ptab(k) { S.part = k; draw(); }, preset(i) { setWand(PRESETS[i]); draw(); }, part(a) { const [k, v] = a.split(':'); setWand({ [k]: v }); draw(); if (k === 'trail') wave(); }, undo() { rewand(); draw(); },
@@ -561,14 +585,23 @@ const ACT = {
   alias() { learn(S.res.said, S.spell.id); S.res = null; draw(); },
   show() { clear(); tip = inp() === 'touch' ? null : tip; cast(S.spell.id); },
   // 발음 듣기는 언제나 마법사 목소리로 들려준다(내 녹음은 녹음 칸에서 듣는다)
-  speak(id) { if (id) return hear(id); if (A.mix.mute) return tell(text.live.muted); utter(S.view === 'book' ? S.leaf : S.spell.id, { who: A.mix.who === 'm' ? 'm' : 'w' }).then(d => { if (d) chant = { t0: performance.now(), d }; else tell(text.live.noFile); }); },
+  speak(id) { if (id) return hear(id); if (A.mix.mute) return tell(text.live.muted); utter(S.view === 'book' ? S.leaf : S.spell.id, { who: A.mix.who === 'm' ? 'm' : 'w' }).then(d => { if (d) chant = { t0: performance.now(), d }; else if (d === 0) tell(text.live.noFile); }); },
   who(k) { if (k === 'off') A.setMix({ cast: false }); else { A.setMix({ who: k, cast: true }); if (S.view === 'setup') utter(k === 'me' ? PLAY.find(s => R.got(s.id))?.id || 'lumos' : 'lumos'); } S.recNote = ''; draw(); },
   rec: record, recstop: () => R.stop(), recplay(id) { voice.stop(); A.say(id, { who: 'me', done: sync }); },
-  async recwipe() { if (S.sure !== 'rec') { S.sure = 'rec'; draw(); return; } S.sure = false; await R.clear(); if (A.mix.who === 'me') A.setMix({ who: 'w' }); S.recNote = ''; draw(); },
+  async recwipe() { if (!sure('rec')) return; S.sure = false; await R.clear(); if (A.mix.who === 'me') A.setMix({ who: 'w' }); S.recNote = ''; draw(); },
   hint() { S.hint++; clock = S.hint > 2 ? 0 : clock; draw(); }, m(i) { if (!open(MISSIONS[+i])) return; A.sfx('page', { vol: .5 }); S.m = +i; show('mission'); },
-  wipe() { if (S.sure !== 'all') { S.sure = 'all'; draw(); return; } S.sure = false; S.log = { seen: {}, note: {}, best: 0, rounds: 0 }; put(0); store.set('gift', 0); setOwn([]); forget(); S.z = { on: 'home', list: [], i: 0 }; for (const k of ['stars', 'solved', 'got', 'know']) { S[k] = {}; store.set(k, {}); } S.pass = {}; store.set('exam', {}); LAB.clear(); S.study = untried(); S.draft = ''; S.m = 0; S.q = null; S.logNote = ''; S.spell = SPELLS[0]; store.set('spell', S.spell.id); store.set('quiz', S.log); draw(); },
+  wipe() { if (!sure('all')) return; S.sure = false; S.log = { seen: {}, note: {}, best: 0, rounds: 0 }; put(0); store.set('gift', 0); setOwn([]); forget(); S.z = { on: 'home', list: [], i: 0 }; for (const k of ['stars', 'solved', 'got', 'know']) { S[k] = {}; store.set(k, {}); } S.pass = {}; store.set('exam', {}); LAB.clear(); S.study = untried(); S.draft = ''; S.m = 0; S.q = null; S.logNote = ''; S.spell = SPELLS[0]; store.set('spell', S.spell.id); store.set('quiz', S.log); draw(); },
 };
 const QUIET = ['open', 'hush', 'tab', 'todo', 'train', 'see', 'play', 'buy', 'walk', 'unlock', 'zhint', 'trywand', 'speak', 'rec', 'recplay', 'recstop', 'spell', 'pick', 'm', 'answer', 'choose', 'replay', 'zpick', 'zhear', 'peek', 'skip', 'learn', 'enter', 'mnext', 'study', 'begin', 'turn', 'decide', 'use', 'xpick', 'xnext', 'xskip'];      // 스스로 소리를 내는 단추
+// 화면이 막 바뀌었으면 누른 것을 받지 않는다. 늘 같은 자리에 있는 위쪽 메뉴와, 이어서 누르게 되는 단추(앞뒤 넘기기, 연습 단계)는 받는다. 글쇠로 누른 것(detail이 0)은 가리지 않지만, 누르고 있어서 되풀이되는 것은 한 번으로 친다
+const STAY = ['step', 'zback'], beat = { t: -1e9, x: 0, y: 0, from: 0 }; let tapped = null;
+addEventListener('keydown', e => { if (e.repeat && (e.key === 'Enter' || e.key === ' ') && e.target.closest?.('button,summary')) e.preventDefault(); });
+addEventListener('click', e => {
+  const b = e.target.closest?.('button'), was = tapped, now = tapped = b ? { act: b.dataset.act, turn: !!b.closest('.turn') } : null;
+  if (!e.detail) return; const at = performance.now(); if (at - beat.t > 350 || Math.hypot(e.clientX - beat.x, e.clientY - beat.y) > 40) beat.from = at; Object.assign(beat, { t: at, x: e.clientX, y: e.clientY });
+  if (!CAREFUL || !justTurned(beat.from) || b?.closest('#bar') || (was && now && ((now.turn && was.turn) || (now.act === was.act && STAY.includes(now.act))))) return;
+  e.preventDefault(); e.stopPropagation();
+}, true);
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; A.unlock(); const k = b.dataset.act; if (!['wipe', 'recwipe', 'zquit', 'xquit'].includes(k)) S.sure = false; if (!QUIET.includes(k)) A.sfx('tap', { vol: .55 }); ACT[k](b.dataset.arg);
 });
@@ -586,10 +619,23 @@ $('#bar').addEventListener('click', e => {
   const v = e.target.closest('[data-view]')?.dataset.view; if (!v) return; A.unlock(); ACT.tab(v);
 });
 
+/* ---------- 브라우저의 뒤로 가기 ---------- */
+// 안쪽 화면 → 그 갈래의 첫 화면 → 앱의 첫 화면 → 앱 밖. 창이 떠 있으면 창만 닫는다. 화면이 깊어질 때 브라우저에 한 걸음씩 남겨 둔다
+const inner = () => ['practice', 'lab', 'mission', 'exam'].includes(S.view) || (S.view === 'quiz' && S.z.on !== 'home') || (S.view === 'museum' && S.mu.on !== 'hall') || (S.view === 'book' && !!S.from), outer = () => ['intro', 'home'].includes(S.view);
+let steps = history.state?.n || 0; history.scrollRestoration = 'manual';          // 화면마다 맨 위로 올리는 일은 앱이 한다(toTop)
+function deepen() { const d = (outer() ? 0 : inner() ? 2 : 1) + (S.modal ? 1 : 0); try { while (steps < d) { history.pushState({ n: steps + 1 }, ''); steps++; } } catch {} }
+addEventListener('click', deepen);
+addEventListener('popstate', e => {
+  const n = e.state?.n || 0, on = n > steps; steps = n; if (on) return;          // 앞으로 가기는 받지 않는다
+  if (showing()) skip(); else if (S.modal) ACT.close(); else if (S.view === 'museum' && S.mu.on === 'room') see(S.mu.id); else if (S.view === 'book' && S.from) ACT.zret();
+  else if (inner()) tab(TAB[S.view] || S.view); else if (!outer()) show('home'); else return history.go(-steps - 1);          // 첫 화면에서는 앱 밖으로 나간다
+  deepen();
+});
+
 // 저장해 둔 기록 불러오기
 $('#file').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return; const ok = await read(f); if (ok) { S.m = Math.max(0, nextMission(-1)); if (!has(S.spell.id)) S.spell = todo() || S.spell; rewand(); }
-  S.draft = S.study.way || ''; S.logNote = ok ? text.setup.loaded(SPELLS.filter(s => has(s.id)).length) : text.setup.bad; draw();
+  S.draft = S.study.way || ''; S.logNote = ok ? text.setup.loaded(SPELLS.filter(s => has(s.id)).length) : text.setup.bad; if (S.view !== 'setup') tell(S.logNote, 6000); draw();
 });
 
 /* ---------- 시작 ---------- */
@@ -608,5 +654,5 @@ function opened(err) {
   if (stage) for (const r of ['great', 'hall']) stage.clip(r).catch(() => {});
 }
 function frame(now) { if (!stop) requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000 || 0); last = now; step(now, dt); }
-let stop = false; new ResizeObserver(size).observe(cv); size(); page(); draw(); R.list().then(draw); requestAnimationFrame(frame); build().then(() => opened(), opened);
-if (Q.has('test')) window.app = { S, A, R, fx, wand: { my, PARTS, PRESETS, setWand, get }, caster, show, go, ACT, get stage() { return stage; }, get pose() { return pose; }, get busy() { return busy(); }, hold() { stop = true; }, tick: (dt = 1 / 30) => step(performance.now(), dt), set clock(v) { clock = v; }, get clock() { return clock; }, set gateAt(v) { gateAt = v; }, get gateAt() { return gateAt; }, set hover(v) { hover = v; }, color };
+let stop = false; new ResizeObserver(size).observe(cv); size(); page(); draw(); R.list().then(draw); visit().then(came); requestAnimationFrame(frame); build().then(() => opened(), opened);
+if (Q.has('test')) window.app = { S, A, R, fx, wand: { my, PARTS, PRESETS, setWand, get }, caster, show, go, ACT, get stage() { return stage; }, get pose() { return pose; }, get busy() { return busy(); }, hold() { stop = true; }, tick: (dt = 1 / 30) => step(performance.now(), dt), set clock(v) { clock = v; }, get clock() { return clock; }, set gateAt(v) { gateAt = v; }, get gateAt() { return gateAt; }, set hover(v) { hover = v; }, color, toast };

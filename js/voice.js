@@ -66,7 +66,8 @@ export class Voice {
   stop() { this.on = false; try { this.r?.abort(); } catch {} }
   // 새 시전을 시작할 때 이전에 들은 말을 버린다
   mark() { this.skip = this.live || ''; this.texts = []; }
-  reset() { this.texts = []; this.skip = ''; this.live = ''; try { this.r?.abort(); } catch {} }
+  // 듣던 것을 끊고 새로 듣는다. 사파리는 다른 소리가 난 뒤에 듣기가 말없이 멈춰 끝났다는 신호조차 오지 않을 때가 있다. 신호가 오지 않으면 그냥 새로 연다
+  reset() { const r = this.r; this.texts = []; this.skip = ''; this.live = ''; try { r?.abort(); } catch {} if (this.on) setTimeout(() => this.on && r === this.r && this.#open(), 900); }
   #open() {
     const R = window.SpeechRecognition || window.webkitSpeechRecognition, r = this.r = new R();
     Object.assign(r, { lang: text.listen, continuous: true, interimResults: true, maxAlternatives: 5 });
@@ -92,6 +93,6 @@ export class Voice {
       }
     };
     r.onend = () => { if (this.on && r === this.r) setTimeout(() => this.on && r === this.r && this.#open(), 150); };
-    try { r.start(); } catch {}
+    try { r.start(); } catch { if (++this.fails <= 3) setTimeout(() => this.on && r === this.r && this.#open(), 400); }          // 앞의 듣기가 아직 끝나지 않았을 수 있다
   }
 }

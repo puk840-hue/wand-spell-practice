@@ -13,6 +13,8 @@ import { MODAL, recLive } from './modals.js';
 import { quiz } from './quizui.js';
 import { wand } from './wandui.js';
 import { museum } from './museumui.js';
+import { owned } from './museum.js';
+import { visits } from './visits.js';
 
 const $ = q => document.querySelector(q), panel = $('#panel'), dlg = $('#modal'), sheet = dlg.querySelector('.mbody');
 // 찾기: 글자를 낱자로 풀어 견주면 ‘루모’를 치는 도중의 ‘룸’도 ‘루모스’를 찾는다
@@ -31,15 +33,21 @@ const shut = y => `<p class="shut">${LOCK}<b>${t.year(y)}</b><span>${t.school.ke
 const own = act => { const L = mine(); return L.length ? fold(act === 'pick' ? 'blab' : 'lab', `<span>${t.lab.own}</span> <small class="br">${t.lab.ownText}</small><b>${L.filter(s => has(s.id)).length} / ${L.length}</b>`, cells(L, act), false) : ''; };
 const list = act => [...YEARS, 0].map(y => act !== 'pick' && !opened(y) && !ofYear(y).some(s => has(s.id)) ? shut(y) : fold(act === 'pick' ? `b${y}` : `${y}`, yearHead(y), cells(ofYear(y), act), act !== 'pick' && y === year())).join('') + own(act);
 const err = () => S.err ? `<p class="warn" role="alert">${esc(t.cam[S.err] || S.err)}</p>` : '';
-const fan = () => `<p class="dim">${t.fan}</p>`;
+const fan = () => `<p class="dim">${t.fan}</p>`, maker = () => `${t.by} <b translate="no">@ppang_sem</b>`;
+const guests = () => visits.ok ? t.visits(visits.today.toLocaleString('en'), visits.total.toLocaleString('en')) : '';
+export const came = () => document.querySelectorAll('.visits').forEach(e => { e.textContent = guests(); });
 export const ols = s => `<ol>${(s.way ? t.lab.steps(route(s, s.way)) : s.steps).map(x => `<li>${esc(x)}</li>`).join('')}</ol>`;          // 직접 정한 주문은 고른 시작점과 방향으로 설명을 만든다
 
 // 연습 수준 네 가지를 한 줄로. 자세한 설명은 창으로 띄운다
 const levels = (h, title) => `<div class="lvh"><${h}>${title}</${h}>${btn('modal', t.mode.help, { arg: 'levels', cls: 'mini' })}</div><div class="lvs" role="group" aria-label="${t.mode.title}">${MODES.map(k => btn('mode', `<b>${t.mode[k].name}</b><span>${t.mode[k].do}</span>`, { arg: k, on: S.mode === k })).join('')}</div>`;
 const choices = (act, opts, out, hit) => `<div class="choices">${opts.map(id => btn(act, byId[id].title, { arg: id, cls: hit === id ? 'hit' : out.includes(id) ? 'out' : '', off: !!hit || out.includes(id) })).join('')}</div>`;
 // 외치는 소리: 한국어는 한글 이름을 글자마다, 영어는 발음을 마디마다 밝힌다
-const beats = s => lang === 'ko' ? [...s.title] : s.pron.split(/(?<=[- ])/);
+const beats = s => lang === 'ko' ? [...s.title] : s.pron.match(/[^- ]+[- ]?|[- ]/g);
 const chant = (s, live) => `<p class="kr${live ? ' live' : ''}" aria-label="${lang === 'ko' ? s.title : s.pron}">${beats(s).map(c => c === ' ' ? ' ' : `<span${live ? '' : ' class="on"'}>${c}</span>`).join('')}</p>`;
+
+// 홈 화면에 추가해서 연 앱은 아이폰에서 기록을 브라우저와 따로 저장한다. 하던 기록이 사라진 줄 알지 않도록, 기록이 하나도 없으면 옮기는 방법을 알려 준다
+const ALONE = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const fresh = () => ALONE && ![S.got, S.stars, S.solved, S.pass, S.log.seen].some(o => Object.keys(o).length) ? `<div class="card"><h3>${t.home.lost}</h3><p>${t.home.move}</p>${btn('load', t.setup.load)}</div>` : '';
 
 // 다음에 할 일 하나를 큰 단추로: 주문 익히기 → 미션 풀기 → 시험 보기 → 다음 학년
 function onward() {
@@ -116,10 +124,10 @@ const VIEW = {
   intro: () => '',
   home() {
     const y = year(), H = t.home;
-    return `${levels('h2', t.mode.ask)}${onward()}
+    return `${levels('h2', t.mode.ask)}${onward()}${fresh()}
 <div class="card"><h3>${y ? `${t.year(y)} <small>${t.theme[y]}</small>` : t.school.all}</h3>${y ? `${path(y)}<div class="list six">${ofYear(y).map(s => cell(s, 'learn')).join('')}</div>` : ''}<div class="medals">${YEARS.map(y => medal(y)).join('')}</div></div>
 <div class="card"><h3>${H.sofar}</h3><dl class="tally"><dt>${t.school.spells}</dt><dd>${count()} / ${SPELLS.length}</dd><dt>${t.lab.tally}</dt><dd>${found()} / ${LAB.length}</dd><dt>${t.school.missions}</dt><dd>${MISSIONS.filter(m => S.solved[m.id]).length} / ${MISSIONS.length}</dd><dt>${t.exam.medals}</dt><dd>${YEARS.filter(passed).length} / ${YEARS.length}</dd></dl></div>
-<div class="card mywand"><img data-wand alt="" width="300" height="120">${btn('tab', H.wand, { arg: 'wand' })}</div>${fan()}`;
+<div class="card mywand"><img data-wand alt="" width="300" height="120">${btn('tab', H.wand, { arg: 'wand' })}</div><p class="by">${maker()}</p>${fan()}<p class="visits">${guests()}</p>`;
   },
   wand, quiz, museum,
   // 연습 탭의 첫 화면: 다음에 할 일과 학년별 주문
@@ -192,23 +200,28 @@ ${over ? `<div class="card" role="status"><h3>${q.ok ? E.right : E.bad}</h3><p><
     return `<h2>${N.title}</h2><div class="card"><h3>${N.lang}</h3>${seg('lang', lang, Object.values(PACKS).map(p => [p.code, p.own, false, p.code]))}</div><div class="card">${levels('h3', t.mode.title)}</div>${!cam ? '' : `<div class="card"><h3>${N.track}</h3>${seg('input', k, [['sticker', N.sticker, !!S.busy], ['finger', N.finger, !!S.busy], ...(S.mode === 'adv' ? [['touch', N.touch, !!S.busy]] : [])])}<p>${N.about[k]}</p>${err()}
 ${k === 'touch' ? '' : `<div class="row">${S.cam ? btn('camoff', N.camOff) : btn('cam', S.busy ? t.prep.busy : t.prep.on, { cls: 'go', off: !!S.busy })}${S.cam && k === 'sticker' && !S.calib ? btn('recal', N.recal) : ''}</div>${S.cams.length > 1 && S.cam ? `<label>${N.cam} <select data-sel="cam">${S.cams.map((c, i) => `<option value="${esc(c.deviceId)}"${c.deviceId === S.camId ? ' selected' : ''}>${esc(c.label || N.camN(i + 1))}</option>`).join('')}</select></label>` : ''}`}</div>${S.calib ? prep() : ''}${k === 'touch' ? '' : `<div class="card"><h3>${N.view}</h3>${seg('look', S.look, [['first', N.first], ['mirror', N.mirror]])}<p>${S.look === 'first' ? N.firstText : N.mirrorText}</p></div>`}`}
 ${S.mode !== 'adv' ? '' : `<div class="card"><h3>${N.ear}</h3>${!Voice.supported ? `<p class="warn">${N.noEar}</p>` : `${S.voiceErr ? `<p class="warn">${t.ear[S.voiceErr]}</p>${btn('remic', N.remic)}` : `<p>${ready() ? `${N.speak} <b id="mic">${N.quiet}</b>` : N.later}</p>`}<p class="dim">${N.cloud}</p>`}</div>`}${soundCard()}
-<div class="card"><h3>${N.log}</h3><p>${N.logText}</p>${S.logNote ? `<p class="hint" role="status">${esc(S.logNote)}</p>` : ''}<div class="row">${btn('save', N.save)}${btn('load', N.load)}${btn('wipe', S.sure === 'all' ? N.sure : N.wipe)}</div></div>${fan()}`;
+<div class="card"><h3>${N.log}</h3><p>${N.logText}</p>${S.logNote ? `<p class="hint" role="status">${esc(S.logNote)}</p>` : ''}<div class="row">${btn('save', N.save)}${btn('load', N.load)}${btn('wipe', S.sure === 'all' ? N.sure : N.wipe)}</div></div>
+<div class="card"><h3>${t.title} <small>${t.sub}</small></h3><p class="by">${maker()}</p>${fan()}</div>`;
   },
 };
 const SPEAKER = m => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.5v5h4l5.5 4.5v-14L7 9.5z" fill="currentColor"/>${m ? '<path d="M16 9l5.5 6M21.5 9L16 15" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>' : '<path d="M15.8 8.6a5 5 0 010 6.8M18.4 6a8.6 8.6 0 010 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>'}</svg>`;
 // 위쪽 메뉴의 갈래. 갈래마다 첫 화면이 있고, 메뉴를 누르면 언제나 그 첫 화면부터 연다
-export const FIRST = { practice: 'school', lab: 'labs', mission: 'quests' }; const TAB = { school: 'practice', labs: 'lab', quests: 'mission', exam: 'mission' };
+export const FIRST = { practice: 'school', lab: 'labs', mission: 'quests' }, TAB = { school: 'practice', labs: 'lab', quests: 'mission', exam: 'mission' };
 // 휴대폰에서 그림을 위에 붙여 두는 화면. 그림을 보면서 고르거나 그려야 하는 곳만 붙인다
 const held = () => ['practice', 'lab', 'mission', 'exam', 'wand'].includes(S.view) || (S.view === 'quiz' && S.z.on === 'play') || (S.view === 'museum' && S.mu.on === 'item') || (S.view === 'setup' && (S.cam || S.calib));
 // 휴대폰에서는 그림이 위에 붙어 있다. 화면이 바뀌면 제목이 가려지지 않게 맨 위로 올린다
-const tall = matchMedia('(max-width:820px),(max-width:1100px) and (orientation:portrait)');          // style.css에서 위아래로 놓는 조건과 같다
-export const narrow = () => tall.matches && innerHeight > 500, toTop = () => { if (narrow()) scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
+const tall = matchMedia('(max-width:1100px) and (orientation:portrait)');          // style.css에서 그림과 종이를 위아래로 놓는 조건과 같다
+export const narrow = () => tall.matches, toTop = () => { if (narrow()) scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
 // 다시 그려도 초점을 잃지 않는다
 const refill = (box, html) => { const f = document.activeElement, q = box.contains(f) && f.dataset.act ? `[data-act="${f.dataset.act}"]${f.dataset.arg !== undefined ? `[data-arg="${f.dataset.arg}"]` : ''}` : ''; box.innerHTML = glue(html); if (q) box.querySelector(q)?.focus({ preventScroll: true }); return !!q; };
+// 화면이 바뀐 바로 뒤의 누름은 바뀌기 전의 화면을 보고 누른 것이다. 빠르게 이어서 누른 손가락이 새 화면의 단추까지 누르지 않도록, 바뀐 때를 적어 두고 잠깐 받지 않는다
+// from: 한자리를 이어서 두드리기 시작한 때. 화면이 바뀌기 전부터 두드리던 것은 멈출 때까지 받지 않는다
+let turned = -1e9, was = ''; export const hold = () => { turned = performance.now(); }, justTurned = from => from < turned || performance.now() - turned < 400;
 let shown = '', popped = '';
 export function draw() {
   refill(panel, VIEW[S.view]()); if (S.view === 'book') sift();
   const page = S.view + ({ quiz: () => S.z.on + S.z.i + (S.z.on === 'notes' ? S.z.tab : ''), exam: () => S.x.on + S.x.i, lab: () => S.study.id, museum: () => S.mu.on + S.mu.id + S.mu.sec, book: () => S.leaf, practice: () => S.spell.id + S.step, mission: () => S.m }[S.view]?.() ?? ''); if (page !== shown) { shown = page; panel.scrollTop = 0; toTop(); }
+  const now = [page, S.modal, S.sure, S.rec, S.calib, S.fix, S.fixing, S.hint, S.news?.on, S.q?.id, S.q?.ok, !!S.res, S.view === 'quiz' && S.z.list[S.z.i]?.pick, S.view === 'exam' && S.x.list[S.x.i]?.pick, S.view === 'museum' && owned(S.mu.id), S.view === 'practice' && S.mode].join(); if (now !== was) { was = now; hold(); }          // 단추의 자리가 달라졌는지
   const D = document.body.dataset; D.view = S.view; D.cam = S.cam || S.calib ? 'on' : ''; D.held = held() ? 'on' : ''; D.sub = S.view === 'quiz' ? S.z.on : S.view === 'museum' ? S.mu.on : '';
   D.pen = S.view === 'lab' || S.view === 'wand' || S.view === 'museum' && S.mu.on === 'room' || inp() === 'touch' && S.mode !== 'beg' && (S.view === 'mission' || task() || (S.view === 'practice' && S.step !== 'demo')) ? 'on' : '';      // 그리는 화면에서만 스크롤을 막는다
   D.q = S.view === 'quiz' && S.z.on === 'play' ? S.z.list[S.z.i].t : ''; $('#mode').textContent = t.mode[S.mode].full;
@@ -225,7 +238,7 @@ export const lit = z => { const n = panel.querySelectorAll('.kr.live span'); n.f
 // 종이 밖에 늘 떠 있는 글: 위쪽 메뉴와 첫 화면
 export function page() {
   $('#bar h1 button').textContent = t.title; $('nav').setAttribute('aria-label', t.nav.label); $('#mode').setAttribute('aria-label', `${t.mode.title}: ${t.mode[S.mode].full}`); document.querySelectorAll('nav button').forEach(b => { b.textContent = t.nav[b.dataset.view]; });
-  $('#stage').setAttribute('aria-label', t.stage); $('#intro .sr').textContent = t.title; $('#intro .note').textContent = t.fan; $('#intro .tongue').setAttribute('aria-label', t.intro.lang);
+  $('#stage').setAttribute('aria-label', t.stage); $('#intro .sr').textContent = `${t.title}. ${t.sub}`; $('#intro .by').innerHTML = maker(); $('#intro .note').textContent = t.fan; came(); $('#intro .tongue').setAttribute('aria-label', t.intro.lang);
   $('#intro [data-act=open]').textContent = S.loaded ? t.intro.open : t.intro.wait; $('#intro [data-act=hush]').textContent = t.intro.hush;
   // 처음 들어온 사람에게는 언어부터 묻는다. 고른 뒤에는 작은 단추로 남아 언제든 바꿀 수 있다
   $('#intro').classList.toggle('first', !chosen()); document.querySelectorAll('#intro .tongue button').forEach(b => b.setAttribute('aria-pressed', b.dataset.arg === lang)); drawMute();

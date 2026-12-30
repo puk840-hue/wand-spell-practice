@@ -17,7 +17,7 @@ export function download() {
 }
 // 알 수 없는 이름이나 값은 버린다
 export function merge(d) {
-  if (!d || typeof d !== 'object' || d.app !== APP) return false; const has = (o, k) => o && typeof o === 'object' && Object.hasOwn(o, k), spell = id => id in byId, top = (to, from, ok, max) => { for (const k in from && typeof from === 'object' ? from : {}) if (has(from, k) && ok(k) && whole(from[k], max)) to[k] = Math.max(to[k] || 0, from[k]); };
+  if (!d || typeof d !== 'object' || d.app !== APP) return false; const has = (o, k) => o && typeof o === 'object' && Object.hasOwn(o, k), spell = id => Object.hasOwn(byId, id), top = (to, from, ok, max) => { for (const k in from && typeof from === 'object' ? from : {}) if (has(from, k) && ok(k) && whole(from[k], max)) to[k] = Math.max(to[k] || 0, from[k]); };
   for (const s of LAB) if (!chosen[s.id] && has(d.lab, s.id) && typeof d.lab[s.id] === 'string') decide(s.id, d.lab[s.id]);          // 연구실에서 정한 시작점과 방향. 이 기기에서 이미 정했으면 그대로 둔다
   const real = new Set(MISSIONS.map(m => m.id)); top(S.stars, d.stars, spell, 3); top(S.solved, d.solved, k => real.has(k), 3); top(S.got, d.got, spell, 1); top(S.know, d.know, spell, 99); top(S.pass, d.exam, k => /^[1-7]$/.test(k), 5);
   for (const s of LAB) if (!chosen[s.id]) for (const o of [S.stars, S.got, S.know]) delete o[s.id];

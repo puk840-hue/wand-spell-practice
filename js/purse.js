@@ -2,7 +2,7 @@
 import { store } from './store.js';
 
 export const RATE = 17;
-let cash = store.get('purse', null);
+const was = store.get('purse', null); let cash = Number.isFinite(was) ? Math.max(0, Math.round(was)) : null;
 export const fresh = () => cash === null, have = () => cash || 0;
 export const coins = n => ({ g: Math.floor(n / RATE), s: n % RATE });
 export const put = n => { cash = Math.max(0, Math.round(n)); store.set('purse', cash); };

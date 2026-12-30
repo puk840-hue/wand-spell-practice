@@ -6,12 +6,13 @@ import { Voice } from './voice.js';
 import { store } from './store.js';
 import { fresh, put } from './purse.js';
 
-export const MODES = ['beg', 'mid', 'cam', 'adv'];          // 초급, 중급 1단계, 중급 2단계, 고급
+export const MODES = ['beg', 'mid', 'cam', 'adv'], one = (k, L) => { const v = store.get(k, L[0]); return L.includes(v) ? v : L[0]; };
+const log = store.get('quiz', {}), box = v => v && typeof v === 'object' ? v : {};
 let mode = store.get('mode', 'beg'); const v = store.get('v', 1);
 if (v < 2 && mode === 'mid' && store.get('input', 'sticker') !== 'touch') { mode = 'cam'; store.set('mode', mode); }          // 예전 기록: 중급에서 카메라를 쓰던 사람은 2단계로 옮긴다
 export const S = {
-  view: 'intro', mode: MODES.includes(mode) ? mode : 'beg', look: store.get('look', 'first'), step: 'demo', spell: byId[store.get('spell', '')],
-  input: store.get('input', 'sticker'), ready: false, cam: false, calib: false, picked: null, busy: '', err: '', voiceErr: '', cams: [], camId: '',      // busy, err, voiceErr는 글이 아니라 이름이다(글은 lang/*.js)
+  view: 'intro', mode: MODES.includes(mode) ? mode : 'beg', look: one('look', ['first', 'mirror']), step: 'demo', spell: byId[store.get('spell', '')],
+  input: one('input', ['sticker', 'finger', 'touch']), ready: false, cam: false, calib: false, picked: null, busy: '', err: '', voiceErr: '', cams: [], camId: '',      // busy, err, voiceErr는 글이 아니라 이름이다(글은 lang/*.js)
   stars: store.get('stars', {}), solved: store.get('solved', {}),
   got: store.get('got', {}), know: store.get('know', {}), news: null,          // 획득한 주문, 초급에서 맞힌 횟수, 방금 획득한 주문
   m: 0, hint: 0, fix: 0, fixing: false, vis: 0, mem: {}, note: '', res: null, soft: '', q: null, opts: [], out: [],
@@ -22,7 +23,7 @@ export const S = {
   mu: { on: 'hall', id: '', sec: 'life' }, part: 'preset',              // 박물관: 화면, 고른 전시품, 전시실. 지팡이: 고르고 있는 부품 갈래
   study: byId[store.get('study', '')], draft: '',                       // 연구실: 칠판에 올린 주문과, 고르고 있는 시작점·방향
   x: { on: 'home', y: 1, list: [], i: 0 }, pass: store.get('exam', {}),      // 학년 시험: 이번 시험과 학년마다 가장 잘 본 점수
-  z: { on: 'home', list: [], i: 0 }, lv: store.get('quizlv', 'mid'), log: { seen: {}, note: {}, best: 0, rounds: 0, ...store.get('quiz', {}) },      // 퀴즈: 이번 판, 난이도, 지금까지의 기록(note: 문제마다 [푼 때(분), 푼 횟수, 틀린 횟수, 잘못 고른 답])
+  z: { on: 'home', list: [], i: 0 }, lv: one('quizlv', ['mid', 'easy', 'hard']), log: { seen: box(log.seen), note: box(log.note), best: +log.best || 0, rounds: +log.rounds || 0 },      // 퀴즈: 이번 판, 난이도, 지금까지의 기록(note: 문제마다 [푼 때(분), 푼 횟수, 틀린 횟수, 잘못 고른 답])
 };
 if (v < 3) {          // 예전 기록: 별을 얻은 주문과, 답이 하나뿐인 미션을 푼 주문은 이미 획득한 것으로 본다
   for (const s of SPELLS) if (S.stars[s.id]) S.got[s.id] = 1; for (const m of MISSIONS) if (S.solved[m.id] && m.ans.length === 1) S.got[m.ans[0]] = 1;

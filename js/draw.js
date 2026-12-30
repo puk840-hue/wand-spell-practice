@@ -42,6 +42,6 @@ export const ring = (c, x, y, r, w, col, wob = 0, n = 9, ph = 0, sq = 1) => { if
 // 조각내어 그릴 때 쓰는 그림
 const pics = {};
 export function picture(name) {
-  if (!(name in pics)) { pics[name] = null; const u = f => new URL(`../assets/rooms/${f}`, import.meta.url).href; fetch(u('sprites.json'), { cache: 'no-cache' }).then(r => r.json()).then(j => { const i = new Image(); i.onload = () => { pics[name] = { i, ...j[name] }; }; i.src = u(`sp_${name}.webp`); }).catch(() => {}); }
+  if (!(name in pics)) { pics[name] = null; const again = () => setTimeout(() => { delete pics[name]; }, 3000), u = f => new URL(`../assets/rooms/${f}`, import.meta.url).href; fetch(u('sprites.json'), { cache: 'no-cache' }).then(r => r.json()).then(j => { const i = new Image(); i.onload = () => { pics[name] = { i, ...j[name] }; }; i.onerror = again; i.src = u(`sp_${name}.webp`); }).catch(again); }          // 받지 못했으면 조금 뒤에 다시 받는다
   return pics[name];
 }

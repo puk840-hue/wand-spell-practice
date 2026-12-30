@@ -135,7 +135,7 @@ export class Arm {
     this.robe = new T.MeshPhysicalMaterial({ color: twice('#1b2026'), map: fk, normalMap: fn, normalScale: new T.Vector2(1.1, 1.1), roughness: .92, vertexColors: true, sheen: .55, sheenRoughness: .5, sheenColor: new T.Color('#5b6675'), side: T.DoubleSide }); trimmed(this.robe, this.band);
     this.root = new T.Group(); this.in = new T.Group(); this.root.add(this.in); const put = (n, m) => { const o = new T.Mesh(g(n), m); o.castShadow = o.receiveShadow = true; this.in.add(o); return o; };
     this.hand = put('Hand', this.skin); this.cuff = put('Cuff', this.shirt); this.sleeve = put('Robe', this.robe); this.button = put('Button', new T.MeshPhysicalMaterial({ color: '#efe9da', roughness: .25, clearcoat: .8, vertexColors: true }));
-    this.tex = { w1, w2, lk, ln }; this.mats = {}; this.wands = {}; const me = this;
+    this.tex = { w1, w2, lk, ln }; this.mats = {}; this.wands = new Map(); const me = this;
     this.M = {
       wood(w) { const k = 'wood' + w.wood; if (STONE[w.wood]) return me.mats[k] ||= new T.MeshPhysicalMaterial(STONE[w.wood]); const [c, t, r] = WOOD[w.wood], m = t === 1 ? w1 : w2; return me.mats[k] ||= new T.MeshPhysicalMaterial({ color: twice(c), map: m, bumpMap: m, bumpScale: .35, roughness: r, clearcoat: w.wood === 'moss' ? .15 : .65, clearcoatRoughness: .22 }); },
       metal(w) { const [c, r, m = 1] = METAL[w.metal], k = 'metal' + w.metal; return me.mats[k] ||= new T.MeshStandardMaterial({ color: c, metalness: m, roughness: r, bumpMap: lk, bumpScale: .12 }); },
@@ -152,7 +152,11 @@ export class Arm {
     if (w.robe !== this.cloth) { this.cloth = w.robe; const c = get(w, 'robe')[0] || '#1b2026'; this.robe.color.copy(twice(c)); this.robe.sheenColor.set(c).lerp(new T.Color('#8a9ab0'), .35); }
     this.side = w.hand === 'left' ? -1 : 1;
   }
-  make(w) { const key = ['wood', 'body', 'grip', 'metal', 'glow'].map(k => w[k]).join(); return (this.wands[key] ||= buildWand(w, this.M)).clone(); }
+  // 만든 지팡이는 최근 것 열두 자루만 갖고 있는다. ‘무작위로 만들기’를 계속 눌러도 메모리가 쌓이지 않는다
+  make(w) {
+    const key = ['wood', 'body', 'grip', 'metal', 'glow'].map(k => w[k]).join(), L = this.wands, g = L.get(key) || buildWand(w, this.M); L.delete(key); L.set(key, g);
+    if (L.size > 12) { const [k, old] = L.entries().next().value; L.delete(k); old.traverse(o => o.geometry?.dispose()); } return g.clone();
+  }
   only(k) { const v = k !== 'wand'; if (this.shown !== v) { this.shown = v; for (const o of [this.hand, this.cuff, this.sleeve, this.button]) o.visible = v; } }
   // 지팡이 끝을 정확히 tip(카메라 좌표)에 두고, 어깨 쪽 축을 향해 팔을 뻗는다
   place(tip, pivot, dt, roll = -.22) {

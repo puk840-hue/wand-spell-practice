@@ -1,0 +1,12 @@
+# 방문자 수를 세는 서버의 설정. 다시 올릴 때는 이 폴더에서 `npx wrangler deploy`를 실행한다
+name = "wandraw-visits"
+main = "visits.js"
+compatibility_date = "2026-08-01"
+
+[[durable_objects.bindings]]
+name = "VISITS"
+class_name = "Visits"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Visits"]

@@ -3,62 +3,70 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>지팡이 주문 연습실 | Wand Spell Practice</title>
+<title>완드로 Wandraw · 지팡이 주문 연습실</title>
 <meta name="description" content="지팡이를 휘두르고 주문을 외치며 순서, 방향, 발음을 연습하고 미션을 푸는 웹앱. Wave a wand, say the spell and solve missions.">
 <meta name="theme-color" content="#1a0f08">
-<link rel="icon" href="assets/ui/star.webp" type="image/webp">
+<meta name="apple-mobile-web-app-title" content="완드로">
+<meta property="og:title" content="완드로 Wandraw · 지팡이 주문 연습실">
+<meta property="og:description" content="지팡이를 휘두르고 주문을 외치는 연습 앱. 팬이 만든 비공식 앱입니다. An unofficial fan app.">
+<meta property="og:image" content="https://puk840-hue.github.io/wand-spell-practice/assets/ui/icon-512.png">
+<meta property="og:type" content="website">
+<link rel="icon" href="assets/ui/favicon.png" type="image/png" sizes="96x96">
+<link rel="apple-touch-icon" href="assets/ui/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Song+Myung&display=swap">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 <!-- 새로 올린 뒤에 예전 파일과 섞이지 않도록 모든 모듈에 판 번호를 붙인다. 올릴 때마다 이 파일의 ?v= 숫자를 모두 하나 올린다 -->
 <script type="importmap">
 { "imports": {
-  "./vendor/three.js": "./vendor/three.js?v=7",
-  "./js/arm3d.js": "./js/arm3d.js?v=7",
-  "./js/audio.js": "./js/audio.js?v=7",
-  "./js/bank.js": "./js/bank.js?v=7",
-  "./js/bits.js": "./js/bits.js?v=7",
-  "./js/caster.js": "./js/caster.js?v=7",
-  "./js/draw.js": "./js/draw.js?v=7",
-  "./js/effects.js": "./js/effects.js?v=7",
-  "./js/effects2.js": "./js/effects2.js?v=7",
-  "./js/effects3.js": "./js/effects3.js?v=7",
-  "./js/effects4.js": "./js/effects4.js?v=7",
-  "./js/exam.js": "./js/exam.js?v=7",
-  "./js/flat.js": "./js/flat.js?v=7",
-  "./js/judge.js": "./js/judge.js?v=7",
-  "./js/lab.js": "./js/lab.js?v=7",
-  "./js/lang.js": "./js/lang.js?v=7",
-  "./js/lang/en-spells.js": "./js/lang/en-spells.js?v=7",
-  "./js/lang/en.js": "./js/lang/en.js?v=7",
-  "./js/lang/ko-spells.js": "./js/lang/ko-spells.js?v=7",
-  "./js/lang/ko.js": "./js/lang/ko.js?v=7",
-  "./js/missions.js": "./js/missions.js?v=7",
-  "./js/modals.js": "./js/modals.js?v=7",
-  "./js/museum.js": "./js/museum.js?v=7",
-  "./js/museumui.js": "./js/museumui.js?v=7",
-  "./js/purse.js": "./js/purse.js?v=7",
-  "./js/quizui.js": "./js/quizui.js?v=7",
-  "./js/record.js": "./js/record.js?v=7",
-  "./js/reveal.js": "./js/reveal.js?v=7",
-  "./js/saves.js": "./js/saves.js?v=7",
-  "./js/scenes.js": "./js/scenes.js?v=7",
-  "./js/scenes2.js": "./js/scenes2.js?v=7",
-  "./js/scenes3.js": "./js/scenes3.js?v=7",
-  "./js/spells.js": "./js/spells.js?v=7",
-  "./js/stage3d.js": "./js/stage3d.js?v=7",
-  "./js/state.js": "./js/state.js?v=7",
-  "./js/store.js": "./js/store.js?v=7",
-  "./js/tracker.js": "./js/tracker.js?v=7",
-  "./js/trails.js": "./js/trails.js?v=7",
-  "./js/ui.js": "./js/ui.js?v=7",
-  "./js/vines.js": "./js/vines.js?v=7",
-  "./js/voice.js": "./js/voice.js?v=7",
-  "./js/wand.js": "./js/wand.js?v=7",
-  "./js/wandui.js": "./js/wandui.js?v=7"
+  "./vendor/three.js": "./vendor/three.js?v=8",
+  "./js/arm3d.js": "./js/arm3d.js?v=8",
+  "./js/audio.js": "./js/audio.js?v=8",
+  "./js/bank.js": "./js/bank.js?v=8",
+  "./js/bits.js": "./js/bits.js?v=8",
+  "./js/caster.js": "./js/caster.js?v=8",
+  "./js/draw.js": "./js/draw.js?v=8",
+  "./js/effects.js": "./js/effects.js?v=8",
+  "./js/effects2.js": "./js/effects2.js?v=8",
+  "./js/effects3.js": "./js/effects3.js?v=8",
+  "./js/effects4.js": "./js/effects4.js?v=8",
+  "./js/exam.js": "./js/exam.js?v=8",
+  "./js/flat.js": "./js/flat.js?v=8",
+  "./js/judge.js": "./js/judge.js?v=8",
+  "./js/lab.js": "./js/lab.js?v=8",
+  "./js/lang.js": "./js/lang.js?v=8",
+  "./js/lang/en-spells.js": "./js/lang/en-spells.js?v=8",
+  "./js/lang/en.js": "./js/lang/en.js?v=8",
+  "./js/lang/ko-spells.js": "./js/lang/ko-spells.js?v=8",
+  "./js/lang/ko.js": "./js/lang/ko.js?v=8",
+  "./js/missions.js": "./js/missions.js?v=8",
+  "./js/modals.js": "./js/modals.js?v=8",
+  "./js/museum.js": "./js/museum.js?v=8",
+  "./js/museumui.js": "./js/museumui.js?v=8",
+  "./js/purse.js": "./js/purse.js?v=8",
+  "./js/quizui.js": "./js/quizui.js?v=8",
+  "./js/record.js": "./js/record.js?v=8",
+  "./js/reveal.js": "./js/reveal.js?v=8",
+  "./js/saves.js": "./js/saves.js?v=8",
+  "./js/scenes.js": "./js/scenes.js?v=8",
+  "./js/scenes2.js": "./js/scenes2.js?v=8",
+  "./js/scenes3.js": "./js/scenes3.js?v=8",
+  "./js/spells.js": "./js/spells.js?v=8",
+  "./js/stage3d.js": "./js/stage3d.js?v=8",
+  "./js/state.js": "./js/state.js?v=8",
+  "./js/store.js": "./js/store.js?v=8",
+  "./js/visits.js": "./js/visits.js?v=8",
+  "./js/tracker.js": "./js/tracker.js?v=8",
+  "./js/trails.js": "./js/trails.js?v=8",
+  "./js/ui.js": "./js/ui.js?v=8",
+  "./js/vines.js": "./js/vines.js?v=8",
+  "./js/voice.js": "./js/voice.js?v=8",
+  "./js/wand.js": "./js/wand.js?v=8",
+  "./js/wandui.js": "./js/wandui.js?v=8"
 } }
 </script>
-<link rel="modulepreload" href="vendor/three.js?v=7">
+<link rel="modulepreload" href="vendor/three.js?v=8">
 </head>
 <body data-view="intro">
 <header id="bar">
@@ -83,7 +91,9 @@
       <div class="tongue" role="group"><button data-act="lang" data-arg="ko" lang="ko">한국어</button><button data-act="lang" data-arg="en" lang="en">English</button></div>
       <button class="go" data-act="open" disabled></button>
       <button class="plain" data-act="hush" disabled></button>
+      <p class="by"></p>
       <p class="note"></p>
+      <p class="visits"></p>
     </div>
   </section>
   <section id="sheet"><div id="panel"></div></section>
@@ -92,6 +102,6 @@
 <video id="cam" playsinline muted></video>
 <input type="file" id="file" accept=".json,application/json" hidden>
 <noscript>이 앱은 자바스크립트가 필요합니다. This app needs JavaScript.</noscript>
-<script type="module" src="js/app.js?v=7"></script>
+<script type="module" src="js/app.js?v=8"></script>
 </body>
 </html>

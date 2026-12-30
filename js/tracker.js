@@ -9,7 +9,7 @@ const CORE = 0.62;
 const dh = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
 
 export class ColorTracker {
-  constructor(color) { this.color = color; this.c = document.createElement('canvas'); this.x = this.c.getContext('2d', { willReadFrequently: true }); this.last = null; this.miss = 0; }
+  constructor(color) { this.color = ['h', 's', 'v'].every(k => Number.isFinite(color?.[k])) ? color : null; this.c = document.createElement('canvas'); this.x = this.c.getContext('2d', { willReadFrequently: true }); this.last = null; this.miss = 0; }
   #grab(video) {
     const a = video.videoWidth / video.videoHeight, w = Math.round(a > 1 ? 208 : 156), h = Math.round(w / a);
     if (this.c.width !== w || this.c.height !== h) { this.c.width = w; this.c.height = h; }
