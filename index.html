@@ -9,50 +9,62 @@
 <link rel="icon" href="assets/ui/star.webp" type="image/webp">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Song+Myung&display=swap">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 <!-- 새로 올린 뒤에 예전 파일과 섞이지 않도록 모든 모듈에 판 번호를 붙인다. 올릴 때마다 이 파일의 ?v= 숫자를 모두 하나 올린다 -->
 <script type="importmap">
 { "imports": {
-  "./js/arm3d.js": "./js/arm3d.js?v=6",
-  "./js/audio.js": "./js/audio.js?v=6",
-  "./js/bank.js": "./js/bank.js?v=6",
-  "./js/caster.js": "./js/caster.js?v=6",
-  "./js/draw.js": "./js/draw.js?v=6",
-  "./js/effects.js": "./js/effects.js?v=6",
-  "./js/effects2.js": "./js/effects2.js?v=6", "./js/effects3.js": "./js/effects3.js?v=6", "./js/effects4.js": "./js/effects4.js?v=6",
-  "./js/exam.js": "./js/exam.js?v=6",
-  "./js/flat.js": "./js/flat.js?v=6",
-  "./js/judge.js": "./js/judge.js?v=6",
-  "./js/lab.js": "./js/lab.js?v=6",
-  "./js/lang.js": "./js/lang.js?v=6",
-  "./js/lang/en-spells.js": "./js/lang/en-spells.js?v=6",
-  "./js/lang/en.js": "./js/lang/en.js?v=6",
-  "./js/lang/ko-spells.js": "./js/lang/ko-spells.js?v=6",
-  "./js/lang/ko.js": "./js/lang/ko.js?v=6",
-  "./js/missions.js": "./js/missions.js?v=6",
-  "./js/record.js": "./js/record.js?v=6",
-  "./js/reveal.js": "./js/reveal.js?v=6",
-  "./js/saves.js": "./js/saves.js?v=6",
-  "./js/scenes.js": "./js/scenes.js?v=6",
-  "./js/scenes2.js": "./js/scenes2.js?v=6", "./js/scenes3.js": "./js/scenes3.js?v=6",
-  "./js/spells.js": "./js/spells.js?v=6",
-  "./js/stage3d.js": "./js/stage3d.js?v=6",
-  "./js/state.js": "./js/state.js?v=6",
-  "./js/store.js": "./js/store.js?v=6",
-  "./js/tracker.js": "./js/tracker.js?v=6",
-  "./js/ui.js": "./js/ui.js?v=6",
-  "./js/vines.js": "./js/vines.js?v=6",
-  "./js/voice.js": "./js/voice.js?v=6",
-  "./js/wand.js": "./js/wand.js?v=6"
+  "./vendor/three.js": "./vendor/three.js?v=7",
+  "./js/arm3d.js": "./js/arm3d.js?v=7",
+  "./js/audio.js": "./js/audio.js?v=7",
+  "./js/bank.js": "./js/bank.js?v=7",
+  "./js/bits.js": "./js/bits.js?v=7",
+  "./js/caster.js": "./js/caster.js?v=7",
+  "./js/draw.js": "./js/draw.js?v=7",
+  "./js/effects.js": "./js/effects.js?v=7",
+  "./js/effects2.js": "./js/effects2.js?v=7",
+  "./js/effects3.js": "./js/effects3.js?v=7",
+  "./js/effects4.js": "./js/effects4.js?v=7",
+  "./js/exam.js": "./js/exam.js?v=7",
+  "./js/flat.js": "./js/flat.js?v=7",
+  "./js/judge.js": "./js/judge.js?v=7",
+  "./js/lab.js": "./js/lab.js?v=7",
+  "./js/lang.js": "./js/lang.js?v=7",
+  "./js/lang/en-spells.js": "./js/lang/en-spells.js?v=7",
+  "./js/lang/en.js": "./js/lang/en.js?v=7",
+  "./js/lang/ko-spells.js": "./js/lang/ko-spells.js?v=7",
+  "./js/lang/ko.js": "./js/lang/ko.js?v=7",
+  "./js/missions.js": "./js/missions.js?v=7",
+  "./js/modals.js": "./js/modals.js?v=7",
+  "./js/museum.js": "./js/museum.js?v=7",
+  "./js/museumui.js": "./js/museumui.js?v=7",
+  "./js/purse.js": "./js/purse.js?v=7",
+  "./js/quizui.js": "./js/quizui.js?v=7",
+  "./js/record.js": "./js/record.js?v=7",
+  "./js/reveal.js": "./js/reveal.js?v=7",
+  "./js/saves.js": "./js/saves.js?v=7",
+  "./js/scenes.js": "./js/scenes.js?v=7",
+  "./js/scenes2.js": "./js/scenes2.js?v=7",
+  "./js/scenes3.js": "./js/scenes3.js?v=7",
+  "./js/spells.js": "./js/spells.js?v=7",
+  "./js/stage3d.js": "./js/stage3d.js?v=7",
+  "./js/state.js": "./js/state.js?v=7",
+  "./js/store.js": "./js/store.js?v=7",
+  "./js/tracker.js": "./js/tracker.js?v=7",
+  "./js/trails.js": "./js/trails.js?v=7",
+  "./js/ui.js": "./js/ui.js?v=7",
+  "./js/vines.js": "./js/vines.js?v=7",
+  "./js/voice.js": "./js/voice.js?v=7",
+  "./js/wand.js": "./js/wand.js?v=7",
+  "./js/wandui.js": "./js/wandui.js?v=7"
 } }
 </script>
-<link rel="modulepreload" href="vendor/three.js">
+<link rel="modulepreload" href="vendor/three.js?v=7">
 </head>
 <body data-view="intro">
 <header id="bar">
   <h1><button data-view="home"></button><small id="mode"></small></h1>
   <nav>
-    <button data-view="practice"></button><button data-view="lab"></button><button data-view="mission"></button><button data-view="quiz"></button><button data-view="book"></button><button data-view="wand"></button><button data-view="setup"></button>
+    <button data-view="practice"></button><button data-view="lab"></button><button data-view="mission"></button><button data-view="quiz"></button><button data-view="book"></button><button data-view="museum"></button><button data-view="wand"></button><button data-view="setup"></button>
   </nav>
   <button id="mute" type="button"></button>
 </header>
@@ -76,9 +88,10 @@
   </section>
   <section id="sheet"><div id="panel"></div></section>
 </main>
+<dialog id="modal"><button type="button" class="x" data-act="close"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 4L14 14M14 4L4 14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button><div class="mbody"></div></dialog>
 <video id="cam" playsinline muted></video>
 <input type="file" id="file" accept=".json,application/json" hidden>
 <noscript>이 앱은 자바스크립트가 필요합니다. This app needs JavaScript.</noscript>
-<script type="module" src="js/app.js?v=6"></script>
+<script type="module" src="js/app.js?v=7"></script>
 </body>
 </html>

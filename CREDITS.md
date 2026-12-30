@@ -3,6 +3,7 @@
 ## 그림
 
 - 배경과 물건: Blender로 직접 만들고 렌더링했습니다. 돌과 나무 같은 재질과 일부 소품은 [Poly Haven](https://polyhaven.com)의 자료입니다(CC0).
+- 박물관의 그림 20점: 이 앱의 배경을 붓질처럼 바꾸어 만들었습니다. 다른 사람의 그림은 쓰지 않았습니다.
 - 손과 사람 모양: [MakeHuman](http://www.makehumancommunity.org)과 MPFB로 만들었습니다(CC0로 내보냄).
 - 그림 속 글씨: Nanum Pen Script, Pinyon Script, Almendra, Cinzel Decorative(SIL Open Font License).
 

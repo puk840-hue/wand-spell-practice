@@ -8,19 +8,24 @@ import * as A from './audio.js';
 import * as R from './record.js';
 import { MISSIONS } from './missions.js';
 import { SCENE } from './scenes.js';
-import { my, setWand, get, PARTS, PRESETS } from './wand.js';
+import { my, setWand, get, PARTS, PRESETS, opened as owns, lack, price, unlock, settle as rewand, forget } from './wand.js';
+import { put, earn, pay, coins, RATE } from './purse.js';
+import { item, buy, setOwn, front, pics, touched, gallery, owned } from './museum.js';
+import { TRAIL, SHAPE, MOTE } from './trails.js';
 import { store } from './store.js';
-import { S, NEED, inp, ready, voiceOn, mission, playing, acting, has, left, full, year, todo, answers, open, nextMission, quest, task, fits, free, banned, waiting, untried, PASS_AT } from './state.js';
+import { S, NEED, inp, ready, voiceOn, mission, playing, acting, has, can, left, full, year, todo, answers, open, nextMission, quest, task, fits, free, banned, waiting, untried, PASS_AT } from './state.js';
 import * as LAB from './lab.js';
-import { draw as deal, clash, ROUND, SOUNDS } from './bank.js';
+import { draw as deal, clash, ROUND, SOUNDS, PAY, BONUS } from './bank.js';
 import { deal as paper } from './exam.js';
-import { draw, drawMute, lit, narrow, page, recErr, sift, toTop, unfold } from './ui.js';
+import { draw, drawMute, FIRST, lit, narrow, page, recErr, sift, toTop, unfold } from './ui.js';
+import { left as undoneAt, PAGE } from './quizui.js';
+import { recNow, takes } from './modals.js';
 import { t as text, lang, setLang, chosen, art } from './lang.js';
 import { download, read } from './saves.js';
 import { reveal, skip, showing } from './reveal.js';
 
 const $ = q => document.querySelector(q), Q = new URLSearchParams(location.search);
-const cv = $('#stage'), cx = cv.getContext('2d'), cam = $('#cam'), panel = $('#panel'), veil = $('#veil');
+const cv = $('#stage'), cx = cv.getContext('2d'), cam = $('#cam'), panel = $('#panel'), dlg = $('#modal'), veil = $('#veil');
 const BEAM = ['stupefy', 'expelliarmus', 'incendio', 'aguamenti'];
 // 거의 곧은 동작인지. 카메라에서는 지팡이를 옮기기만 해도 이런 모양이 나오므로 조심해서 받아들인다
 const straight = id => { const p = byId[id].pts; let L = 0; for (let i = 1; i < p.length; i++) L += Math.hypot(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y); return Math.hypot(p[p.length - 1].x - p[0].x, p[p.length - 1].y - p[0].y) > L * .93; };
@@ -31,9 +36,9 @@ const pick = a => a[Math.floor(Math.random() * a.length)], shuffle = a => a.map(
 
 let W = 1, H = 1, U = 1, last = 0, clock = 0, stage = null, veiled = 1, loadDim = 1, power = .5;
 const fx = new Effects(), voice = new Voice(), smooth = new Smooth(), color = new ColorTracker(store.get('color', null));
-let auto = null, pend = null, hover = null, pose = null, finger = null, tip = null, seenAt = 0, tail = [], wait = null, mark = null, drawing = null, vt = -1, chant = null, flash = null, gateAt = null, motes = [], prev = null, swung = false;
+let auto = null, pend = null, hover = null, pose = null, finger = null, tip = null, seenAt = 0, tail = [], wait = null, mark = null, drawing = null, vt = -1, chant = null, flash = null, gateAt = null, motes = [], prev = null, swung = false, away = 0, spill = [];
 const caster = new Caster({ armed() { voice.mark(); A.sfx('armed', { vol: .8 }); heard(''); S.soft = ''; }, start() { mark = null; A.sfx('swing', { vol: .5 }); }, end: onEnd });
-const camOn = () => !!cam.srcObject, busy = () => !!(fx.now || pend || auto), ray = () => get(my, 'glow')[0];
+const camOn = () => !!cam.srcObject, busy = () => !!(fx.now || pend || auto), ray = () => my.glow === 'rainbow' ? [0, .333, .667].map(k => Math.round(168 + 87 * Math.cos(6.283 * (clock * .2 - k)))).join() : get(my, 'glow')[0];
 
 /* ---------- 좌표 ---------- */
 function size() {
@@ -51,12 +56,14 @@ function setGate() {
 }
 
 /* ---------- 장소: 방, 음악, 둘레의 소리 ---------- */
-const roomOf = () => S.view === 'intro' ? 'gate' : S.view === 'lab' ? 'lab' : ['home', 'quiz', 'exam'].includes(S.view) ? 'great' : S.view === 'mission' ? (playing() ? SCENE[mission().id].room : 'great') : 'hall';
+const ROOM = { intro: 'gate', lab: 'lab', labs: 'lab', home: 'great', quiz: 'great', exam: 'great', quests: 'great' };
+const roomOf = () => S.view === 'museum' ? (S.mu.on === 'room' ? item(S.mu.id).room : 'museum') : S.view === 'mission' ? (playing() ? SCENE[mission().id].room : 'great') : ROOM[S.view] || 'hall';
 const needs = SC => { for (const n of [...SC.pics || [], ...Object.entries(SC.more || {}).flatMap(([id, l]) => has(id) ? l : [])]) stage.sprite(n).catch?.(() => {}); };          // 장면이 바뀌는 순간에 끊기지 않도록 그림을 미리 받는다
 function place() {
   const r = roomOf(); if (stage && stage.want !== r) stage.enter(r).catch(e => { console.warn(r, e); });
   if (S.view === 'intro') return; const M = playing() && SCENE[mission().id];
   if (M && stage) needs(M);
+  if (S.view === 'museum' && stage) for (const n of pics(S.mu)) stage.sprite(n).catch?.(() => {});
   A.music(S.view === 'home' ? 'theme' : M || S.view === 'exam' ? 'quest' : 'study'); A.ambience(M ? M.amb || 'amb_hall' : 'amb_hall', M?.amb ? .55 : .35);
   const nx = M ? nextMission() : -1; if (nx >= 0 && stage) setTimeout(() => { const n = SCENE[MISSIONS[nx].id]; stage.clip(n.room).then(() => needs(n)).catch(() => {}); }, 2500);
 }
@@ -68,11 +75,18 @@ function clear() { auto = pend = wait = mark = drawing = chant = null; S.res = n
 function onEnd(pts) {
   const now = performance.now(); let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
   if (L < .25 || pts.length < 6) { S.soft = inp() === 'touch' ? text.live.bigDraw : text.live.bigSwing; caster.pause(now, 300); return; }
+  if (S.view === 'wand') return flourish(pts, now);
   let good, near = null, idle = false;
   if (S.view === 'practice') { const j = judge(pts, S.spell.id); good = j.shape && j.dir; }
   else { near = aimAt(pts); good = !!near.id; idle = inp() !== 'touch' && (!good || (straight(near.id) && !fits(quest(), near.id))); }
   wait = { pts, near, idle, until: now + (!voiceOn() ? 0 : idle ? 500 : good ? VOICE_WAIT : 900) }; mark = { pts, ok: null };
   settle(now);
+}
+// 지팡이 화면에서 자유롭게 휘두르기: 획득한 주문의 모양이면 그 주문이 나가고, 아니면 빛 가루만 흩어진다
+function flourish(pts, now) {
+  const L = classify(pts).filter(q => q.d < PASS), id = L.find(q => has(q.id))?.id; caster.pause(now, 700); mark = { pts, ok: id ? true : undefined, until: now + 1100 };
+  for (let i = 0; i < 46; i++) { const q = pts[Math.floor(Math.random() * pts.length)], a = Math.random() * 6.283, v = U * (.03 + .13 * Math.random()); motes.push({ x: q.x * U, y: q.y * U, vx: Math.cos(a) * v, vy: Math.sin(a) * v - U * .03, a: 0, l: .7 + Math.random() * .9, r: (.003 + Math.random() * .006) * U, s: a }); }
+  if (id) return cast(id); A.sfx('armed', { vol: .45 }); if (L.length) S.soft = text.wand.none;
 }
 function settle(now) {
   if (!wait) return; const end = now >= wait.until;
@@ -180,6 +194,9 @@ function choose(id) {
   if (busy() || S.fixing || S.fix) return; const m = mission(), hit = fits(m, id); S.note = ''; if (!has(id)) { S.out.push(id); S.note = barred(id); A.sfx('miss', { vol: .7 }); draw(); return; }
   if (hit) S.fixing = true; else S.out.push(id); draw(); perform(id, () => { if (!hit) { S.note = off(m, id); draw(); } cast(id, true, hit, true); });
 }
+// 고른 궤적을 바로 보여 준다: 손이 물결을 하나 긋는다
+const WAVE = { pts: Array.from({ length: 60 }, (_, i) => { const t = i / 59; return { x: 6 + 88 * t, y: 52 - 34 * Math.sin(t * 6.283) }; }) };
+function wave() { if (busy()) return; still(); auto = { s: WAVE, t: 0, d: 1.35, then() { mark = { pts: WAVE.pts.map(q => { const p = inBox(q, guideBox()); return { x: p.x / U, y: p.y / U }; }), until: performance.now() + 900 }; } }; A.sfx('swing', { vol: .5 }); }
 /* ---------- 학년 시험 ---------- */
 function examStart() { S.x = { ...S.x, on: 'play', list: paper(S.x.y), i: 0, won: false }; examShow(); }
 function examShow() { S.note = ''; go(); for (const q of S.x.list.slice(S.x.i, S.x.i + 2)) warm(q.id); }
@@ -218,22 +235,48 @@ function knob(c, p, r, n, on, t) {
 }
 const knobs = (c, b) => LAB.ways(S.study).forEach((p, i) => knob(c, inBox(p, b), clamp(b.s * .034, 12, 19), i + 1, LAB.read(S.draft)?.[0] === i, clock));
 /* ---------- 퀴즈 ---------- */
-const now3 = () => S.z.list[S.z.i];
-function quizStart(wrong) { fx.stop(); $('#toast').hidden = true; auto = pend = null; S.z = { on: 'play', list: deal(S.log.seen, { wrong, mute: A.mix.mute || !A.mix.voice }), i: 0, top: false }; quizShow(); }
-function quizShow() { clock = 0; const q = now3(); draw(); for (const x of S.z.list.slice(S.z.i, S.z.i + 2)) if (SOUNDS.includes(x.t)) A.load(voiceOf(x.s)); if (fx.has(q.s)) A.load(q.s); if (SOUNDS.includes(q.t)) hear(q.s); }
+const now3 = () => S.z.list[S.z.i], still = () => { fx.stop(); A.shut(); A.hush(); $('#toast').hidden = true; auto = pend = mark = null; };          // still: 하던 시연과 효과를 멈춘다
+function quizStart(wrong) { still(); S.z = { on: 'play', list: deal(S.log.seen, { wrong, mute: A.mix.mute || !A.mix.voice, lv: S.lv }), lv: S.lv, i: 0, top: false, bonus: 0, spent: 0 }; quizShow(); }
+function quizShow() { clock = 0; const q = now3(); draw(); for (const x of S.z.list.slice(S.z.i, S.z.i + 2)) if (SOUNDS.includes(x.t)) A.load(voiceOf(x.s)); if (fx.has(q.s)) A.load(q.s); if (SOUNDS.includes(q.t) && q.pick === null) hear(q.s); }
 function hear(id) { if (A.mix.mute) return tell(text.live.muted); utter(id, { who: 'wizard' }).then(d => { if (!d) tell(text.live.noFile); }); }
+const quizOn = () => S.view === 'quiz' && S.z.on === 'play' && !S.modal;
+// 답을 고르면 돈을 받고, 공책에 적는다: [푼 때(분), 푼 횟수, 틀린 횟수, 틀렸을 때 고른 답]
 function quizPick(i) {
-  const q = now3(); if (S.z.on !== 'play' || q.pick !== null || !q.opts[i]) return; q.pick = i; const ok = i === q.hit; S.log.seen[q.id] = ok ? 1 : 0; store.set('quiz', S.log); A.shut(); clock = 0; draw(); reach('[data-act=znext]');
-  if (ok) { A.sfx('star', { vol: .75 }); cast(q.s, false, false, SOUNDS.includes(q.t)); } else A.sfx('miss', { vol: .7 });
+  const Z = S.z, q = now3(); if (!quizOn() || q.pick !== null || !q.opts[i] || q.cut.includes(i)) return; const ok = i === q.hit, [, n = 0, w = 0] = S.log.note[q.id] || [];
+  q.pick = i; S.log.seen[q.id] = ok ? 1 : 0; S.log.note[q.id] = [Math.floor(Date.now() / 6e4), n + 1, w + (ok ? 0 : 1), ...(ok ? [] : [q.opts[i].s])]; store.set('quiz', S.log);
+  if (ok) { earn(q.paid = PAY[Z.lv]); if (Z.list.length === ROUND && Z.list.every(x => x.pick === x.hit)) earn(Z.bonus = BONUS[Z.lv]); }
+  A.shut(); clock = 0; draw(); reach('[data-act=znext]'); if (ok) { A.sfx('star', { vol: .75 }); A.sfx('coins', { vol: .4, wait: .12 }); cast(q.s, false, false, SOUNDS.includes(q.t)); } else A.sfx('miss', { vol: .7 });
 }
 function quizNext() {
-  const Z = S.z; if (Z.on !== 'play' || now3().pick === null) return; fx.stop(); A.shut(); A.hush(); $('#toast').hidden = true; auto = pend = null; if (Z.i + 1 < ROUND) { Z.i++; return quizShow(); }
-  const n = Z.list.filter(q => q.pick === q.hit).length; Z.top = S.log.rounds > 0 && n > S.log.best; S.log.best = Math.max(S.log.best, n); S.log.rounds++; store.set('quiz', S.log); Z.on = 'end'; draw(); A.sfx(n >= 7 ? 'solve' : 'page', { vol: .8 });
+  const Z = S.z; if (!quizOn() || now3().pick === null) return; still(); if (Z.i + 1 < ROUND) { Z.i++; return quizShow(); }
+  const n = Z.list.filter(q => q.pick === q.hit).length; Z.top = S.log.rounds > 0 && n > S.log.best; S.log.best = Math.max(S.log.best, n); S.log.rounds++; store.set('quiz', S.log); quizEnd(n >= 7);
+}
+// 결과: 이번에 번 돈이 탁자 위로 쏟아진다
+function quizEnd(good) { const Z = S.z, n = Z.list.reduce((k, q) => k + q.paid, 0) + Z.bonus, { g, s } = coins(n); Z.on = 'end'; Z.t = 0; spill = [...Array(g).fill('galleon'), ...Array(s).fill('sickle')]; for (const k of ['galleon', 'sickle']) stage?.sprite(k); draw(); A.sfx(good ? 'solve' : 'page', { vol: .8 }); if (n) A.sfx('coins', { vol: .8, wait: .5 }); }
+// 그만두면 푼 문제까지만 결과를 보여 준다. 번 돈과 공책은 그대로 남는다
+function quizQuit() { const Z = S.z, L = Z.list.filter(q => q.pick !== null); still(); Z.list = L; Z.i = 0; if (!L.length) { Z.on = 'home'; return draw(); } quizEnd(false); }
+function hintBuy() { const Z = S.z, q = now3(), n = PAY[Z.lv]; if (!quizOn() || q.pick !== null || q.cut.length || !pay(n)) return; Z.spent += n; q.cut = shuffle(q.opts.map((_, i) => i).filter(i => i !== q.hit)).slice(0, 2); A.sfx('coins', { vol: .45 }); draw(); }
+// 한 닢씩 떨어져 튀다가 자리를 잡는다
+function shower(o, dt) {
+  const Z = S.z; Z.t += dt; const n = spill.length, R = U * .20, gap = Math.min(R * .62, W * .72 / Math.max(1, n)); spill.forEach((k, i) => {
+    const t = calm ? 9 : Z.t - .35 - i * .09; if (t < 0) return; const big = k === 'galleon', h = R * (big ? 1.12 : .92), x = W / 2 + (i - (n - 1) / 2) * gap, floor = H * .60 + (i % 2) * R * .20, T = .55, b = t < T ? (t / T) ** 2 : 1 - .30 * Math.abs(Math.sin((t - T) * 5.4)) * Math.exp(-(t - T) * 3.2), spin = t < T + 1.2 ? 1 : 0;
+    o.sprites.push({ name: k, x, y: -h + (floor + h) * b, h, f: spin ? (t * 17 + i * 3) % 16 : 0, loop: 1, lum: .95, lit: .5, piv: [.5, .5] });
+  });
 }
 addEventListener('keydown', e => {
-  if (S.view !== 'quiz' || S.z.on !== 'play' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; const q = now3();
+  if (!quizOn() || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; const q = now3();
   if (/^[1-4]$/.test(e.key) && q.pick === null) { A.unlock(); quizPick(+e.key - 1); } else if (e.key === 'Enter' && q.pick !== null && !e.target.closest?.('button,a,input,select')) quizNext();
 });
+/* ---------- 박물관 ---------- */
+// 무대에 전시품을 올려 둔 화면인지. 이때는 손과 지팡이가 보이지 않는다
+const onShow = () => S.view === 'museum' && S.mu.on !== 'room';
+function see(id) { if (!item(id)) return; S.mu = { ...S.mu, on: 'item', id, sec: item(id).s, new: false, b: undefined, won: undefined }; S.sure = false; go(); }
+function play() { const e = item(S.mu.id); S.mu.b = clock; A.sfx(e.snd, { vol: e.vol }); }
+function take(id) {
+  if (!buy(id)) return; S.mu.new = true; S.mu.won = clock; S.mu.b = clock + 1.5; A.sfx('coins', { vol: .8 }); A.sfx('card', { vol: .7, wait: .25 }); draw(); const e = item(id); setTimeout(() => { if (S.mu.id === id && S.mu.new && onShow()) A.sfx(e.snd, { vol: e.vol }); }, 1500);
+}
+// 무대의 전시품을 눌렀을 때: 가운데 것은 움직이고, 옆의 것은 앞으로 나온다
+function pat(p) { const i = touched(stage, p.x, p.y), id = front(S.mu)[i]; if (!id) return; if (S.mu.on === 'item' && !i) { if (owned(id)) { draw(); play(); } return; } A.sfx('page', { vol: .5 }); see(id); }
 const voiceOf = id => A.file(id, byId[id].year !== null && A.mix.who === 'm' ? 'm' : 'w');
 const warm = id => { if (fx.has(id)) A.load(id); A.load(voiceOf(id)); fx.fetch(id, stage); };          // 곧 쓸 소리와 그림을 미리 받아 둔다
 let toastT = 0;
@@ -272,13 +315,16 @@ const spot = e => { const r = cv.getBoundingClientRect(); return { x: e.clientX 
 cv.addEventListener('pointerdown', e => {
   A.unlock(); const p = spot(e); if (S.view === 'intro') { if (gateAt !== null) gateAt = Math.max(gateAt, 4.4); return; }
   if (S.calib && camOn()) { const v = toVideo(p.x, p.y); S.picked = color.pick(cam, v.x, v.y); draw(); return; }
-  if (S.view === 'lab' ? busy() : inp() !== 'touch' || !acting() || busy() || wait) return;
+  if (S.view === 'museum') { if (S.mu.on === 'room') { hover = { x: p.x / U, y: p.y / U }; cv.setPointerCapture(e.pointerId); } else if (stage) press = p; return; }
+  if (S.view === 'lab' ? busy() : S.view === 'wand' ? S.calib || busy() || wait : inp() !== 'touch' || !acting() || busy() || wait) return;
   cv.setPointerCapture(e.pointerId); voice.mark(); heard(''); S.soft = ''; mark = null; A.sfx('swing', { vol: .45 });
   tip = { x: p.x / U, y: p.y / U }; drawing = [{ ...tip, t: e.timeStamp }];
 });
+let press = null;          // 박물관에서 전시품을 누른 자리. 화면을 밀어 올리는 손짓과 가른다
+cv.addEventListener('click', e => { if (!press || !onShow() || !stage) return; const q = spot(e); if (Math.hypot(q.x - press.x, q.y - press.y) < 14) pat(q); press = null; });
 cv.addEventListener('pointerleave', () => { hover = null; });
 cv.addEventListener('pointermove', e => {
-  if (e.pointerType === 'mouse') { const p = spot(e); hover = { x: p.x / U, y: p.y / U }; }
+  if (e.pointerType === 'mouse' || (S.view === 'museum' && S.mu.on === 'room')) { const p = spot(e); hover = { x: p.x / U, y: p.y / U }; }
   if (!drawing) return;
   for (const q of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) { const p = spot(q); tip = { x: p.x / U, y: p.y / U }; drawing.push({ ...tip, t: q.timeStamp }); }
 });
@@ -288,7 +334,8 @@ cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', () 
 /* ---------- 무대 위에 덧그리는 것 ---------- */
 const line = (c, p, col, w) => { if (p.length < 2) return; c.strokeStyle = col; c.lineWidth = w; c.lineCap = c.lineJoin = 'round'; c.beginPath(); p.forEach((q, i) => c[i ? 'lineTo' : 'moveTo'](q.x, q.y)); c.stroke(); };
 const px = p => p.map(q => ({ x: q.x * U, y: q.y * U }));
-function trail(c, p, col = ray()) { const f = .9 + .1 * Math.sin(clock * 23); c.save(); c.globalCompositeOperation = 'lighter'; line(c, p, `rgba(${col},${.10 * f})`, U * .060); line(c, p, `rgba(${col},${.20 * f})`, U * .030); line(c, p, `rgba(${col},.55)`, U * .013); line(c, p, 'rgba(255,255,255,.85)', U * .005); c.restore(); }
+// 내 지팡이의 궤적. 맞고 틀림을 알려 줄 때(col)는 누구나 알아보도록 언제나 빛줄기로 그린다
+function trail(c, p, col) { if (col) TRAIL.line(c, p, col, U, clock); else TRAIL[my.trail](c, p, ray(), U, clock); }
 function startDot(c, p, r, t) { const k = .5 + .5 * Math.sin(t * 4); c.save(); c.globalCompositeOperation = 'lighter'; glow(c, p.x, p.y, r * (3.2 + k), '255,120,50', .75); glow(c, p.x, p.y, r * 1.5, '255,190,120', 1); c.restore(); c.strokeStyle = `rgba(255,176,96,${.9 - .5 * k})`; c.lineWidth = r * .18; c.beginPath(); c.arc(p.x, p.y, r * (1.5 + k * .7), 0, 7); c.stroke(); }
 // 안내선: 공중에 뜬 금빛 가루처럼 그리고, 방향은 화살촉으로 알려 준다
 function guide(c, s, b, faint) {
@@ -318,6 +365,7 @@ function status(now) {
   if (flash) { if (now < flash.until) return flash.msg; flash = null; }
   if (S.view === 'book' && S.open) return text.book.still;
   if (S.view === 'lab') return busy() ? '' : drawing ? L.drawing : S.soft || (S.draft ? text.lab.check : text.lab.tap);
+  if (S.view === 'wand') { if (busy() || drawing || wait) return ''; if (S.soft) return S.soft; if (inp() === 'touch') return text.wand.wave; }
   if (S.view === 'practice' && S.step === 'demo') return ''; if (busy() || (S.view === 'mission' && S.fix) || showing()) return '';
   if (S.view === 'setup') return S.ready && camOn() ? (tip ? L.seen : L.lost) : '';
   if (!acting()) return ''; if (wait) return wait.idle ? '' : L.wait;
@@ -335,8 +383,8 @@ function aim(dt, shown) {
 }
 // 지팡이 끝에서 떨어지는 빛 가루
 function sprinkle(dt, p, rate) {
-  const col = ray(); if (prev) { const n = rate * dt, m = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0); for (let i = 0; i < m && motes.length < 160; i++) { const q = Math.random(); motes.push({ x: prev.x + (p.x - prev.x) * q, y: prev.y + (p.y - prev.y) * q, vx: (Math.random() - .5) * .10 * U + (p.x - prev.x) * .8, vy: (Math.random() - .3) * .08 * U + (p.y - prev.y) * .8, a: 0, l: .6 + Math.random() * .8, r: (.002 + Math.random() * .0045) * U }); } } prev = { ...p };
-  if (!motes.length) return; cx.save(); cx.globalCompositeOperation = 'lighter'; for (const q of motes) { q.a += dt; q.vy += .16 * U * dt; q.vx *= 1 - 1.5 * dt; q.x += q.vx * dt; q.y += q.vy * dt; const z = 1 - q.a / q.l; if (z > 0) { glow(cx, q.x, q.y, q.r * 2.6, col, z * .7); glow(cx, q.x, q.y, q.r, '255,255,255', z); } } cx.restore(); motes = motes.filter(q => q.a < q.l);
+  const col = ray(), form = MOTE[my.trail]; if (prev) { const n = rate * dt, m = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0); for (let i = 0; i < m && motes.length < 160; i++) { const q = Math.random(); motes.push({ x: prev.x + (p.x - prev.x) * q, y: prev.y + (p.y - prev.y) * q, vx: (Math.random() - .5) * .10 * U + (p.x - prev.x) * .8, vy: (Math.random() - .3) * .08 * U + (p.y - prev.y) * .8, a: 0, l: .6 + Math.random() * .8, r: (.002 + Math.random() * .0045) * U, s: q * 6.283 }); } } prev = { ...p };
+  if (!motes.length) return; cx.save(); cx.globalCompositeOperation = 'lighter'; for (const q of motes) { q.a += dt; q.vy += .16 * U * dt; q.vx *= 1 - 1.5 * dt; q.x += q.vx * dt; q.y += q.vy * dt; const z = 1 - q.a / q.l; if (z > 0) { glow(cx, q.x, q.y, q.r * 2.6, col, z * .7); if (form && q.s !== undefined) SHAPE[form](cx, q.x, q.y, q.r * 1.9, q.s + q.a * 1.6, col, Math.min(1, z * 1.6)); else glow(cx, q.x, q.y, q.r, '255,255,255', z); } } cx.restore(); motes = motes.filter(q => q.a < q.l);
 }
 
 /* ---------- 첫 화면: 문이 열리고 안으로 들어간다 ---------- */
@@ -369,7 +417,8 @@ function step(now, dt) {
     if (S.view === 'quiz') { const q = S.z.on === 'play' && now3(), sees = q && byId[q.s] && (q.pick === null ? q.t === 'move' : q.pick !== q.hit && ['move', 'shape', 'order'].includes(q.t)); if (sees) { who = byId[q.s]; shown = 1; } }
     else if (S.view === 'home') { const L = ofYear(year() || 7); who = L[Math.floor(clock / 5) % L.length]; t = clock % 5; shown = 1; }
     else if (S.view === 'lab') { if (S.draft && !drawing) { who = { pts: LAB.path(S.study, S.draft) }; shown = 1; } }
-    else if ((S.view === 'book' && !S.open) || (S.view === 'practice' && S.step === 'demo')) shown = 1;
+    else if (S.view === 'book') { if (S.leaf && !S.open && byId[S.leaf].pts) { who = byId[S.leaf]; shown = 1; } }
+    else if (S.view === 'practice' && S.step === 'demo') shown = 1;
     else if (S.view === 'practice' && beg && S.q?.type === 'move' && !S.q.ok) { who = byId[S.q.id]; shown = 1; }
     if (shown) shown = demoAt(who, b, t);
   }
@@ -385,18 +434,19 @@ function step(now, dt) {
     if (inRoom && stage.now.name === SC.room) { S.mem.tip = P; S.mem.side = fx.side; over = SC.f(clock, S.vis, stage, S.mem); o.ex *= over.ex ?? 1; for (const k of ['w', 'clip', 'vines', 'door', 'key']) if (over[k] !== undefined) o[k] = over[k]; o.lights.push(...over.lights || []); o.sprites.push(...over.sprites || []); o.blaze.push(...over.blaze || []); noises(SC); }
   }
   if (e) { o.sprites.push(...e.sprites || []); o.blaze.push(...e.blaze || []); }
-  if (S.view === 'exam' && S.x.on === 'end' && S.x.won) medal(o, dt);
-  if (S.view === 'lab' && inRoom && !fx.now) board(o, b);
-  const cam3 = over?.cam?.[3] ? over.cam : calm ? null : over?.cam || e?.cam; if (stage && (cam3 || swung)) { swung = !!cam3; const [z, x, y] = cam3 || [1, .5, .5]; stage.zoom = z; stage.focus = [x, y]; }          // 시점이 움직이는 장면과 효과. 네 번째 값이 있으면 처음부터 가까이서 보는 장면
+  if (S.view === 'exam' && S.x.on === 'end' && S.x.won) medal(o, dt); if (S.view === 'quiz' && S.z.on === 'end' && spill.length) shower(o, dt);
+  if (onShow()) { o.arm = false; o.lights[0].pow = 0; if (inRoom) gallery(stage, o, clock, S.mu, calm); }          // 전시실에서는 지팡이 대신 전시품을 본다
+  if (['lab', 'labs'].includes(S.view) && inRoom && !fx.now) board(o, b);
+  const cam3 = over?.cam?.[3] ? over.cam : onShow() && S.mu.on === 'item' ? [clamp(Math.min(1, W / H / 1.6) / .56, 1, 1.6), .5, .36] : calm ? null : over?.cam || e?.cam; if (stage && (cam3 || swung)) { swung = !!cam3; const [z, x, y] = cam3 || [1, .5, .5]; stage.zoom = z; stage.focus = [x, y]; }          // 시점이 움직이는 장면과 효과. 네 번째 값이 있으면 처음부터 가까이서 보는 장면
   veil.classList.toggle('dark', S.view === 'intro' && gateAt === null); if (S.view === 'intro') gateStep(dt, o, P); else veiled = Math.max(0, veiled - dt * 1.1);
-  if (S.view === 'wand') o.show = { x: W / 2, y: H * .26, len: Math.min(W * .84, H * 1.2), rot: Math.PI / 2 - .10 };
+  if (S.view === 'wand') { away += ((casting || fx.now || mark ? 1 : 0) - away) * (1 - Math.exp(-dt * 7)); o.show = { x: W / 2, y: Math.max(H * .27, 88) - H * .62 * io(away), len: Math.min(W * .84, H * 1.2), rot: Math.PI / 2 - .10 }; }          // 휘두르는 동안에는 크게 띄운 지팡이가 위로 비켜 난다
   if (S.view === 'practice' && S.step === 'trace') o.ex *= .82; loadDim += ((inRoom || !stage?.now ? 1 : .2) - loadDim) * (1 - Math.exp(-dt * 7)); o.ex *= loadDim;
   if (stage && !glass) stage.frame(o, dt); veil.style.opacity = veiled; veil.hidden = veiled <= 0;
 
   c.clearRect(0, 0, W, H);
   if (glass) { mirror(0, 0, W, H); if (!S.calib && S.view !== 'setup') { c.fillStyle = 'rgba(14,8,4,.38)'; c.fillRect(0, 0, W, H); } }
   if (over && SC.over) SC.over(c, clock, S.vis, stage, W, H, U, over);
-  if (shown) { demo(c, who, b, t, shown); if (who === S.spell && !chant) lit(shown.z); }
+  if (shown) { demo(c, who, b, t, shown); if ((who === S.spell || S.view === 'book') && !chant) lit(shown.z); }
   else if (!S.calib && !busy()) {
     if (S.view === 'practice' && ready() && !beg && !showing() && !(toastT && S.news?.on)) { if (S.step === 'trace') guide(c, S.spell, b); if (inp() !== 'touch' || !drawing) startDot(c, inBox(S.spell.pts[0], b), b.s * .028, clock); }
     if (playing() && S.hint >= 3 && !S.fix) { const z = U * .32, x = my.hand === 'left' ? W - z - U * .05 : U * .05, y = U * .10, d = { x: x + z * .16, y: y + z * .15, s: z * .68 }, h = byId[answers(mission())[0]]; c.fillStyle = 'rgba(20,11,5,.80)'; c.beginPath(); c.roundRect(x, y, z, z, 6); c.fill(); c.strokeStyle = '#b8872f'; c.lineWidth = 2; c.stroke(); demo(c, h, d, clock, demoAt(h, d, clock)); }
@@ -411,11 +461,11 @@ function step(now, dt) {
 
   const on = ready() || S.calib;
   if (auto) trail(c, auto.line);
-  else if (on && !fx.now && (!beg || S.view === 'lab')) {
+  else if (on && !fx.now && (!beg || S.view === 'lab' || S.view === 'wand')) {
     if (mark && (mark.ok === null || now < mark.until)) trail(c, px(mark.pts), mark.ok === false ? '255,96,60' : mark.ok ? '160,255,200' : undefined); else if (drawing) trail(c, px(drawing)); else if (caster.state === 'cast') trail(c, px(caster.pts)); else if (inp() !== 'touch') line(c, px(tail), `rgba(${ray()},.4)`, U * .008);
   }
   fx.draw(c);
-  const hide = S.calib || (glass && !tip) || S.view === 'setup'; if (!hide) sprinkle(dt, P, casting ? 90 : shown ? 46 : moving ? 24 : 7);
+  const hide = S.calib || (glass && !tip) || S.view === 'setup' || onShow(); if (!hide) sprinkle(dt, P, casting ? 90 : shown ? 46 : moving ? 24 : 7);
   if (tip && on && (inp() !== 'touch' || drawing)) {
     const x = tip.x * U, y = tip.y * U; if (!fx.now) tipGlow(c, x, y, 1.25);
     if (S.calib || S.view === 'setup') { c.strokeStyle = '#ff9a4d'; c.lineWidth = 4; c.beginPath(); c.arc(x, y, U * .045, 0, 7); c.stroke(); }
@@ -433,12 +483,26 @@ function noises(SC) {
   if (SC.hush && S.vis > .3 && !m.said.hush) { m.said.hush = 1; A.ambience(null); }
 }
 // 지팡이 그림은 무대에서 한 장씩 그려 채운다
-function pictures() { if (!stage?.thumb) return; for (const i of panel.querySelectorAll('img[data-wand]:not([src])')) { const w = i.dataset.wand === 'my' ? my : PRESETS[+i.dataset.wand], had = stage.kept?.(w), u = had || stage.thumb(w); if (u) i.src = u; if (!had) return; } }          // 그려 둔 것은 한꺼번에, 새 그림은 한 화면에 하나씩
+function pictures() {
+  for (const n of panel.querySelectorAll('canvas[data-trail]:not([data-on])')) { n.dataset.on = 1; swatch(n); } if (!stage?.thumb) return;
+  for (const i of panel.querySelectorAll('img[data-wand]:not([src])')) { const u = stage.thumb(my); if (u) i.src = u; }
+}
+// 궤적을 고르는 단추의 그림: 물결 하나를 그 궤적으로 긋는다
+function swatch(n) { const c = n.getContext('2d'), w = n.width, h = n.height, p = Array.from({ length: 40 }, (_, i) => { const t = i / 39; return { x: w * (.12 + .76 * t), y: h * (.56 - .24 * Math.sin(t * 6.283)) }; }), g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#2b1c2c'); g.addColorStop(1, '#120a10'); c.fillStyle = g; c.fillRect(0, 0, w, h); TRAIL[n.dataset.trail](c, p, get(my, 'glow')[0], h * 1.9, 2.6); }
 
 /* ---------- 누르는 것들 ---------- */
 function go() { fx.stop(); skip(true); S.news = null; $('#toast').hidden = true; S.fixing = false; if (S.rec) R.cancel(); S.recNote = ''; A.shut(); A.hush(); clear(); motes = []; place(); sync(); draw(); }
 function setMission(i) { S.m = i; S.hint = 0; S.fix = 0; S.vis = 0; S.mem = {}; S.note = ''; clock = 0; if (open(mission())) { setOpts(); answers(mission()).forEach(warm); } go(); }
-function show(v, keep) { if (S.view === 'book' && v !== 'book') S.open = ''; if (v === 'lab') { if (!keep && has(S.study.id)) study((untried() || S.study).id); S.draft = S.study.way || ''; } S.view = v; S.sure = false; clock = 0; if (v === 'mission') return setMission(open(mission()) ? S.m : Math.max(0, nextMission(-1))); if (v === 'practice') { warm(S.spell.id); if (!ready() || S.step === 'quiz' || S.mode === 'beg') S.step = 'demo'; } go(); }
+// 화면을 옮긴다
+function show(v) {
+  if (S.view === 'book' && v !== 'book') S.open = ''; if (S.view === 'wand' && v !== 'wand') rewand(); if (v !== 'book') S.from = ''; S.view = v; S.sure = false; S.modal = ''; clock = 0; away = 0; hover = null; S.mu = { ...S.mu, new: false, b: undefined, won: undefined };
+  if (v === 'lab') S.draft = S.study.way || ''; if (v === 'mission') return setMission(open(mission()) ? S.m : Math.max(0, nextMission(-1))); if (v === 'practice') { warm(S.spell.id); if (!ready() || S.step === 'quiz' || S.mode === 'beg') S.step = 'demo'; } go();
+}
+// 위쪽 메뉴: 언제나 그 갈래의 첫 화면부터 연다. 기록은 남지만 보던 장면, 찾던 말, 펼쳐 둔 목록은 처음으로 돌아간다. 풀다 만 퀴즈는 첫 화면에서 이어서 풀 수 있다
+function tab(v) {
+  S.fold = {}; S.from = S.find = S.cat = S.open = S.leaf = ''; S.part = 'preset'; S.z.on = 'home'; S.mu = { on: 'hall', id: '', sec: 'life' }; if (v === 'lab') study((untried() || S.study).id); show(FIRST[v] || v); panel.scrollTop = 0; toTop();
+}
+const settleOn = id => { S.spell = byId[id]; store.set('spell', id); };          // 연습할 주문을 고른다
 async function record(id) {
   if (S.rec) return; A.unlock(); S.recNote = ''; S.rec = id; A.shut(); sync(); draw(); const first = !R.have.size;
   try {
@@ -450,37 +514,45 @@ async function record(id) {
 const ACT = {
   open: () => openGate(false), hush: () => openGate(true),
   step(k) { S.step = k; clock = 0; go(); if (k === 'quiz') { S.q = null; newQuiz(); draw(); } },
-  go(v) { show(v); if (v === 'practice' && S.mode === 'beg') ACT.step('quiz'); },
+  tab(v) { A.sfx('page', { vol: .6 }); tab(v); },
   // 언어를 바꾼다. 이미 만들어 둔 글은 지우고 다시 쓴다
   lang(k) { if (k !== lang || !chosen()) { setLang(k); S.note = S.recNote = S.logNote = S.soft = ''; S.res = S.q = null; if (S.view === 'practice') S.step = 'demo'; S.z = { on: 'home', list: [], i: 0 }; flash = null; heard(''); voice.reset(); voice.stop(); if (stage) { stage.sprite(art('title')); if (stage.want) stage.clip(stage.want).catch(() => {}); } sync(); } page(); draw(); },
-  todo() { const s = todo(); if (s) { S.spell = s; store.set('spell', s.id); } ACT.go('practice'); },
-  learn(id) { S.spell = byId[id]; store.set('spell', id); show('practice'); },
+  todo() { const s = todo(); if (!s) return ACT.tab('practice'); ACT.learn(s.id); },
+  learn(id) { if (!can(byId[id])) return; settleOn(id); S.step = 'demo'; A.sfx('page', { vol: .5 }); show('practice'); },
   // 다음 주문: 같은 학년에서 아직 획득하지 않은 것부터
-  after() { if (celebrate()) return; if (free(S.spell)) { const n = waiting()[0]; return n ? ACT.spell(n.id) : show('lab'); } const L = left(S.spell.year), i = SPELLS.indexOf(S.spell), s = L.find(q => SPELLS.indexOf(q) > i) || L[0] || todo() || SPELLS[(i + 1) % SPELLS.length]; ACT.spell(s.id); },
+  after() { if (celebrate()) return; if (free(S.spell)) { const n = waiting()[0]; return n ? ACT.spell(n.id) : tab('lab'); } const Y = ofYear(S.spell.year), i = Y.indexOf(S.spell), L = left(S.spell.year), s = L.find(q => Y.indexOf(q) > i) || L[0] || todo() || Y[(i + 1) % Y.length]; ACT.spell(s.id); },
   // 연구실: 칠판에 올리기, 시작점 고르기, 고리 도는 방향 바꾸기, 정하기
-  study(id) { study(id); A.sfx('page', { vol: .5 }); show('lab', true); },
+  study(id) { study(id); A.sfx('page', { vol: .5 }); show('lab'); },
   begin(i) { const [a, v] = LAB.read(S.draft) || [-1, 0]; if (+i !== a) propose(`${i}.${LAB.closed(S.study) ? v : 0}`); },
   turn(k) { if (k.endsWith(':')) propose(LAB.turn(S.study, S.draft, parseInt(k))); },          // ‘:’이 붙은 것이 지금과 반대쪽 단추다
   // 이미 획득한 주문의 동작을 바꾸면 새 동작으로 다시 획득해야 한다
   decide() { const s = S.study; if (!S.draft) return; if (s.way && s.way !== S.draft) for (const k of ['got', 'stars', 'know']) { delete S[k][s.id]; store.set(k, S[k]); } LAB.decide(s.id, S.draft); A.sfx('star', { vol: .7 }); ACT.learn(s.id); },
   // 획득한 주문을 쓸 수 있는 미션으로
   use(id) { const L = MISSIONS.map((m, i) => i).filter(i => fits(MISSIONS[i], id) && open(MISSIONS[i])), i = L.find(i => !S.solved[MISSIONS[i].id]) ?? L[0]; if (i >= 0) S.m = i; show('mission'); },
-  enter(y) { const L = MISSIONS.map((m, i) => i).filter(i => MISSIONS[i].y === +y && open(MISSIONS[i])), i = L.find(i => !S.solved[MISSIONS[i].id]) ?? L[0]; if (i >= 0) S.m = i; show('mission'); },
+  enter(y) { const L = MISSIONS.map((m, i) => i).filter(i => MISSIONS[i].y === +y && open(MISSIONS[i])), i = L.find(i => !S.solved[MISSIONS[i].id]) ?? L[0]; if (i === undefined) return ACT.tab('mission'); S.m = i; show('mission'); },
   exam(y) { S.x = { on: 'home', y: +y, list: [], i: 0 }; stage?.sprite('medal'); show('exam'); }, xstart: examStart, xpick: examPick, xnext: examNext, xskip() { if (task()?.pick === null && !busy()) { clear(); examMark(''); } },
-  mnext() { const i = nextMission(); setMission(i < 0 ? S.m : i); },
+  xquit() { if (S.sure !== 'exam' && S.x.list.some(q => q.pick !== null)) { S.sure = 'exam'; return draw(); } still(); ACT.exam(S.x.y); },
+  mnext() { const i = nextMission(); if (i < 0 || S.solved[MISSIONS[i].id]) return ACT.tab('mission'); setMission(i); },          // 풀 수 있는 미션을 모두 풀었으면 목록으로
   skip: () => skip(),
   save() { download(); S.logNote = text.setup.saved; draw(); }, load() { $('#file').click(); },
-  mode(k) { if (k === S.mode) return; S.mode = k; store.set('mode', k); if (k === 'beg' || S.step === 'quiz') S.step = 'demo'; S.voiceErr = S.err = ''; S.sure = false; if ((k === 'beg' || k === 'mid') && S.cam) { closeCam(); S.ready = S.calib = false; } go(); },
-  look(k) { S.look = k; store.set('look', k); draw(); }, pick(id) { S.open = ''; S.spell = byId[id]; store.set('spell', id); clock = 0; warm(id); A.sfx('page', { vol: .5 }); draw(); },
-  zstart: k => quizStart(k === 'wrong'), zpick: i => quizPick(+i), znext: quizNext, zhear: () => hear(now3().s),
-  // 퀴즈 결과에서 주문책으로
-  peek(id) { S.find = S.cat = ''; if (PLAY.includes(byId[id])) { S.spell = byId[id]; S.open = ''; store.set('spell', id); } else S.open = id; show('book'); if (S.open) panel.querySelector(`.lore[data-id="${id}"]`)?.scrollIntoView({ block: 'center' }); },
-  answer, choose, replay, next() { if (celebrate()) return; if (free(S.spell) && !waiting().length) return show('lab'); fx.stop(); $('#toast').hidden = true; auto = pend = null; newQuiz(); draw(); toTop(); }, remic() { S.voiceErr = ''; sync(); draw(); },
-  preset(i) { setWand(PRESETS[i]); draw(); }, part(a) { const [k, v] = a.split(':'); setWand({ [k]: v }); draw(); },
-  luck() { const o = {}; for (const k of ['wood', 'body', 'grip', 'metal', 'glow']) o[k] = pick(Object.keys(PARTS[k])); setWand(o); draw(); },
-  trywand() { if (!busy()) perform('lumos', () => cast('lumos', false, false, true)); },
-  spell(id) { S.spell = byId[id]; store.set('spell', id); S.step = 'demo'; clock = 0; warm(id); A.sfx('page', { vol: .5 }); go(); },
-  train() { S.view = 'practice'; ACT.spell(S.spell.id); },
+  mode(k) { if (k === S.mode) return; S.mode = k; S.modal = ''; store.set('mode', k); if (k === 'beg' || S.step === 'quiz') S.step = 'demo'; S.voiceErr = S.err = ''; S.sure = false; if ((k === 'beg' || k === 'mid') && S.cam) { closeCam(); S.ready = S.calib = false; } go(); },
+  look(k) { S.look = k; store.set('look', k); draw(); }, pick(id) { S.open = ''; S.leaf = id; clock = 0; warm(id); A.sfx('page', { vol: .5 }); draw(); },
+  zstart: k => quizStart(k === 'wrong'), zpick: i => quizPick(+i), znext: quizNext, zhear: () => hear(now3().s), zhint: hintBuy, zlv(k) { S.lv = k; store.set('quizlv', k); draw(); },
+  zgo() { const i = undoneAt(); if (i < 0) return quizStart(); still(); S.z.on = 'play'; S.z.i = i; quizShow(); }, zback() { still(); if (S.z.i > 0) { S.z.i--; return quizShow(); } S.z.on = 'home'; draw(); },
+  zquit() { if (S.sure !== 'quiz' && S.z.list.some(q => q.pick !== null)) { S.sure = 'quiz'; return draw(); } S.sure = false; quizQuit(); },
+  znotes(k) { still(); S.z.on = 'notes'; ACT.ztab(k); }, ztab(k) { S.z.tab = k; S.z.show = PAGE; draw(); }, zmore() { S.z.show = (S.z.show || PAGE) + PAGE; draw(); }, zret() { show('quiz'); },
+  // 퀴즈의 결과나 공책에서 주문책으로. 돌아올 수 있게 온 곳을 적어 둔다
+  peek(id) { const from = S.view === 'quiz' ? 'quiz' : ''; still(); S.fold = {}; S.find = S.cat = S.open = S.leaf = ''; S.from = from; S[PLAY.includes(byId[id]) ? 'leaf' : 'open'] = id; A.sfx('page', { vol: .5 }); show('book'); if (S.open) panel.querySelector(`.lore[data-id="${id}"]`)?.scrollIntoView({ block: 'center' }); },
+  wing(k) { S.mu.sec = k; draw(); }, see(id) { A.sfx('page', { vol: .5 }); see(id); }, play() { S.mu.new = false; draw(); play(); }, buy: take, walk() { S.mu.on = 'room'; S.mu.new = false; A.sfx('whish', { vol: .7 }); go(); },
+  modal(k) { S.modal = k; S.sure = false; S.recNote = ''; if (k === 'rec') S.recAt = recNow().id; draw(); }, close() { if (S.rec) R.cancel(); S.modal = S.recNote = ''; S.sure = false; A.shut(); draw(); },
+  recsee(id) { if (S.rec) return; S.recAt = id; S.recNote = ''; draw(); dlg.querySelector('.focus')?.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' }); }, recstep(n) { const L = takes(); ACT.recsee(L[(L.indexOf(recNow()) + +n + L.length) % L.length].id); },
+  answer, choose, replay, next() { if (celebrate()) return; if (free(S.spell) && !waiting().length) return tab('lab'); still(); newQuiz(); draw(); toTop(); }, remic() { S.voiceErr = ''; sync(); draw(); },
+  ptab(k) { S.part = k; draw(); }, preset(i) { setWand(PRESETS[i]); draw(); }, part(a) { const [k, v] = a.split(':'); setWand({ [k]: v }); draw(); if (k === 'trail') wave(); }, undo() { rewand(); draw(); },
+  // 끼워 본 부품을 한꺼번에 연다
+  unlock() { const L = lack(), n = price(L) * RATE; if (!L.length || !pay(n)) return; unlock(L); setWand({ ...my }); A.sfx('coins', { vol: .8 }); A.sfx('keys', { vol: .7, wait: .35 }); toast(text.wand.opened, '#ffd98a'); draw(); },
+  luck() { const o = {}; for (const k of ['wood', 'body', 'grip', 'metal', 'glow', 'trail']) o[k] = pick(Object.keys(PARTS[k]).filter(v => owns(k, v))); setWand(o); draw(); },
+  trywand() { if (busy()) return; const L = SPELLS.filter(s => has(s.id) && !banned(s)), id = L.length ? pick(L).id : 'lumos'; perform(id, () => cast(id, false, false, true)); },
+  spell: id => ACT.learn(id), train() { if (S.leaf) ACT.learn(S.leaf); },
   cam() { if (S.input === 'touch') { S.input = 'sticker'; store.set('input', S.input); } openCam(); },
   camoff() { closeCam(); S.ready = S.calib = false; go(); },
   input(k) { if (k === inp() && ready()) return; const on = camOn(); S.input = k; S.err = ''; store.set('input', k); S.calib = false; S.ready = false; if (k === 'touch') { closeCam(); go(); } else if (on) openCam(); else go(); },
@@ -489,31 +561,34 @@ const ACT = {
   alias() { learn(S.res.said, S.spell.id); S.res = null; draw(); },
   show() { clear(); tip = inp() === 'touch' ? null : tip; cast(S.spell.id); },
   // 발음 듣기는 언제나 마법사 목소리로 들려준다(내 녹음은 녹음 칸에서 듣는다)
-  speak(id) { if (id) return hear(id); if (A.mix.mute) return tell(text.live.muted); utter(S.spell.id, { who: A.mix.who === 'm' ? 'm' : 'w' }).then(d => { if (d) chant = { t0: performance.now(), d }; else tell(text.live.noFile); }); },
+  speak(id) { if (id) return hear(id); if (A.mix.mute) return tell(text.live.muted); utter(S.view === 'book' ? S.leaf : S.spell.id, { who: A.mix.who === 'm' ? 'm' : 'w' }).then(d => { if (d) chant = { t0: performance.now(), d }; else tell(text.live.noFile); }); },
   who(k) { if (k === 'off') A.setMix({ cast: false }); else { A.setMix({ who: k, cast: true }); if (S.view === 'setup') utter(k === 'me' ? PLAY.find(s => R.got(s.id))?.id || 'lumos' : 'lumos'); } S.recNote = ''; draw(); },
   rec: record, recstop: () => R.stop(), recplay(id) { voice.stop(); A.say(id, { who: 'me', done: sync }); },
   async recwipe() { if (S.sure !== 'rec') { S.sure = 'rec'; draw(); return; } S.sure = false; await R.clear(); if (A.mix.who === 'me') A.setMix({ who: 'w' }); S.recNote = ''; draw(); },
-  hint() { S.hint++; clock = S.hint > 2 ? 0 : clock; draw(); }, m(i) { A.sfx('page', { vol: .5 }); setMission(+i); },
-  wipe() { if (S.sure !== 'all') { S.sure = 'all'; draw(); return; } S.sure = false; S.log = { seen: {}, best: 0, rounds: 0 }; S.z = { on: 'home', list: [], i: 0 }; for (const k of ['stars', 'solved', 'got', 'know']) { S[k] = {}; store.set(k, {}); } S.pass = {}; store.set('exam', {}); LAB.clear(); S.study = untried(); S.draft = ''; S.m = 0; S.q = null; S.logNote = ''; S.spell = SPELLS[0]; store.set('spell', S.spell.id); store.set('quiz', S.log); draw(); },
+  hint() { S.hint++; clock = S.hint > 2 ? 0 : clock; draw(); }, m(i) { if (!open(MISSIONS[+i])) return; A.sfx('page', { vol: .5 }); S.m = +i; show('mission'); },
+  wipe() { if (S.sure !== 'all') { S.sure = 'all'; draw(); return; } S.sure = false; S.log = { seen: {}, note: {}, best: 0, rounds: 0 }; put(0); store.set('gift', 0); setOwn([]); forget(); S.z = { on: 'home', list: [], i: 0 }; for (const k of ['stars', 'solved', 'got', 'know']) { S[k] = {}; store.set(k, {}); } S.pass = {}; store.set('exam', {}); LAB.clear(); S.study = untried(); S.draft = ''; S.m = 0; S.q = null; S.logNote = ''; S.spell = SPELLS[0]; store.set('spell', S.spell.id); store.set('quiz', S.log); draw(); },
 };
-const QUIET = ['open', 'hush', 'speak', 'rec', 'recplay', 'recstop', 'spell', 'pick', 'm', 'answer', 'choose', 'replay', 'zpick', 'zhear', 'peek', 'skip', 'learn', 'enter', 'mnext', 'study', 'begin', 'turn', 'decide', 'use', 'xpick', 'xnext', 'xskip'];      // 스스로 소리를 내는 단추
+const QUIET = ['open', 'hush', 'tab', 'todo', 'train', 'see', 'play', 'buy', 'walk', 'unlock', 'zhint', 'trywand', 'speak', 'rec', 'recplay', 'recstop', 'spell', 'pick', 'm', 'answer', 'choose', 'replay', 'zpick', 'zhear', 'peek', 'skip', 'learn', 'enter', 'mnext', 'study', 'begin', 'turn', 'decide', 'use', 'xpick', 'xnext', 'xskip'];      // 스스로 소리를 내는 단추
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; A.unlock(); const k = b.dataset.act; if (!['wipe', 'recwipe'].includes(k)) S.sure = false; if (!QUIET.includes(k)) A.sfx('tap', { vol: .55 }); ACT[k](b.dataset.arg);
+  const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; A.unlock(); const k = b.dataset.act; if (!['wipe', 'recwipe', 'zquit', 'xquit'].includes(k)) S.sure = false; if (!QUIET.includes(k)) A.sfx('tap', { vol: .55 }); ACT[k](b.dataset.arg);
 });
 panel.addEventListener('change', e => {
   const t = e.target; if (t.dataset.sel === 'cam') openCam(t.value); if (t.dataset.sel === 'cat') { S.cat = t.value; sift(); } if (t.dataset.chk === 'castAdv') A.setMix({ castAdv: t.checked }); if (t.dataset.vol && t.dataset.vol !== 'music') { if (t.dataset.vol === 'fx') A.sfx('tap'); else utter('lumos'); }
 });
 // 주문책에서 한 줄을 펼치면 다른 줄은 접는다. 시범은 정확한 주문만 보여 준다
-panel.addEventListener('toggle', e => { const d = e.target; if (d.classList?.contains('yr')) { S.fold[d.dataset.y] = d.open; return; } if (!d.classList?.contains('lore')) return; if (d.open) { const had = S.open; S.open = d.dataset.id; unfold(S.open); if (!had) panel.querySelector('.now')?.remove(); A.sfx('page', { vol: .5 }); } else if (S.open === d.dataset.id) S.open = ''; }, true);
+panel.addEventListener('toggle', e => { const d = e.target; if (d.classList?.contains('yr')) { S.fold[d.dataset.y] = d.open; return; } if (!d.classList?.contains('lore')) return; if (d.open) { const had = S.open; S.open = d.dataset.id; unfold(S.open); if (!had) { S.leaf = ''; panel.querySelector('.now')?.remove(); } A.sfx('page', { vol: .5 }); } else if (S.open === d.dataset.id) S.open = ''; }, true);
 panel.addEventListener('input', e => { const t = e.target; if (t.id === 'find') { S.find = t.value; return sift(); } if (!t.dataset.vol) return; t.style.setProperty('--v', t.value + '%'); A.unlock(); A.setMix({ [t.dataset.vol]: t.value / 100 }); });
+dlg.addEventListener('toggle', e => { const d = e.target; if (d.classList?.contains('yr')) S.fold[d.dataset.y] = d.open; }, true);
+// 창은 바깥을 누르거나 Esc를 눌러도 닫힌다
+dlg.addEventListener('click', e => { if (e.target === dlg) ACT.close(); }); dlg.addEventListener('cancel', e => { e.preventDefault(); ACT.close(); }); dlg.addEventListener('close', () => { if (S.modal && !dlg.open) ACT.close(); });
 $('#bar').addEventListener('click', e => {
   if (e.target.closest('#mute')) { A.unlock(); A.setMix({ mute: !A.mix.mute }); drawMute(); return; }
-  const v = e.target.closest('[data-view]')?.dataset.view; if (!v || v === S.view) return; A.unlock(); A.sfx('page', { vol: .6 }); show(v);
+  const v = e.target.closest('[data-view]')?.dataset.view; if (!v) return; A.unlock(); ACT.tab(v);
 });
 
 // 저장해 둔 기록 불러오기
 $('#file').addEventListener('change', async e => {
-  const f = e.target.files[0]; e.target.value = ''; if (!f) return; const ok = await read(f); if (ok) { S.m = Math.max(0, nextMission(-1)); if (!has(S.spell.id)) S.spell = todo() || S.spell; }
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return; const ok = await read(f); if (ok) { S.m = Math.max(0, nextMission(-1)); if (!has(S.spell.id)) S.spell = todo() || S.spell; rewand(); }
   S.draft = S.study.way || ''; S.logNote = ok ? text.setup.loaded(SPELLS.filter(s => has(s.id)).length) : text.setup.bad; draw();
 });
 
@@ -534,4 +609,4 @@ function opened(err) {
 }
 function frame(now) { if (!stop) requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000 || 0); last = now; step(now, dt); }
 let stop = false; new ResizeObserver(size).observe(cv); size(); page(); draw(); R.list().then(draw); requestAnimationFrame(frame); build().then(() => opened(), opened);
-if (Q.has('test')) window.app = { S, A, R, fx, caster, show, go, ACT, get stage() { return stage; }, get pose() { return pose; }, get busy() { return busy(); }, hold() { stop = true; }, tick: (dt = 1 / 30) => step(performance.now(), dt), set clock(v) { clock = v; }, get clock() { return clock; }, set gateAt(v) { gateAt = v; }, get gateAt() { return gateAt; }, set hover(v) { hover = v; }, color };
+if (Q.has('test')) window.app = { S, A, R, fx, wand: { my, PARTS, PRESETS, setWand, get }, caster, show, go, ACT, get stage() { return stage; }, get pose() { return pose; }, get busy() { return busy(); }, hold() { stop = true; }, tick: (dt = 1 / 30) => step(performance.now(), dt), set clock(v) { clock = v; }, get clock() { return clock; }, set gateAt(v) { gateAt = v; }, get gateAt() { return gateAt; }, set hover(v) { hover = v; }, color };

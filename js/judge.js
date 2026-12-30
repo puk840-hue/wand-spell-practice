@@ -49,7 +49,7 @@ function form(id) {
 }
 // 동작이 아주 닮은 주문끼리는 서로 가려내지 않는다. 같은 동작으로 다른 주문이 나갈 수 있기 때문이다
 const LIKE = 0.16;
-export function twins(a, b) { const k = a < b ? a + ' ' + b : b + ' ' + a; return a === b || (gap[k] ??= Math.min(best(form(a).f, form(b).f), best(form(b).f, form(a).f))) < LIKE; }
+export const gapOf = (a, b) => { const k = a < b ? a + ' ' + b : b + ' ' + a; return a === b ? 0 : gap[k] ??= Math.min(best(form(a).f, form(b).f), best(form(b).f, form(a).f)); }, twins = (a, b) => gapOf(a, b) < LIKE;
 const box = p => { const xs = p.map(q => q.x), ys = p.map(q => q.y); return [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)]; };
 
 export function judge(points, id) {

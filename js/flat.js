@@ -25,6 +25,13 @@ function flame(c, f, t) {
   }
   c.globalCompositeOperation = was;
 }
+// 몸통의 옆모습. x는 휘어진 정도, r은 굵기에 더하는 값(지팡이 길이를 1로 잰다), turn은 감긴 줄의 수
+const bell = (u, w) => Math.min(1, u / w), hump = (u, L, w, h) => L.reduce((n, k, i) => n + (h - i * h * .16) * Math.exp(-(((u - k) / w) ** 2)), 0), none = () => 0;
+const BODY = {
+  straight: { x: none, r: none }, twist: { x: none, r: u => .0016 * Math.abs(Math.sin(u * 34)), turn: 15 }, flute: { x: none, r: none, line: 1 }, braid: { x: none, r: u => .0018 * Math.abs(Math.sin(u * 30)), turn: 13, cross: 1 },
+  curve: { x: u => .040 * Math.sin(Math.PI * u * 1.02) * (1 - .15 * u) - .012 * Math.sin(2 * Math.PI * u), r: none }, knot: { x: u => .010 * Math.sin(u * 9.2), r: u => hump(u, [.1, .36, .63], .035, .0066) },
+  turned: { x: none, r: u => hump(u, [.09, .27, .45, .62, .78], .02, .0066) }, thorn: { x: u => .015 * Math.sin(u * 6.4), r: u => .0012 * Math.sin(u * 60), thorn: 1 },
+};
 export class Flat {
   constructor(cv) { this.cv = cv; this.c = cv.getContext('2d'); this.rooms = {}; this.sprites = {}; this.now = null; this.zoom = 1; this.focus = [.5, .5]; this.t = 0; this.seen = 0; }
   async load() { [this.meta, this.hand] = await Promise.all([fetch(src('rooms/sprites.json'), FRESH).then(r => r.json()), img('arm2d.webp').catch(() => null)]); return this; }
@@ -61,11 +68,22 @@ export class Flat {
     c.globalCompositeOperation = 'source-over'; for (const p of o.sprites || []) this.put(p); for (const f of o.blaze || []) if (f.top) flame(c, f, this.t); if (o.show) this.wand(c, o.wand, o.show.x, o.show.y, o.show.len, o.show.rot);
     if (this.hand && o.arm !== false) { const s = U * 1.5, k = s / this.hand.width; c.save(); c.translate(o.tip.x, o.tip.y); if (o.wand.hand === 'left') c.scale(-1, 1); c.drawImage(this.hand, -TIP[0] * s, -TIP[1] * this.hand.height * k, s, this.hand.height * k); c.restore(); }
   }
-  // 손잡이가 아래로 가게 세운 지팡이. (x, y)는 가운데
+  // 손잡이가 아래로 가게 세운 지팡이. (x, y)는 가운데. 몸통은 고른 모양의 옆모습을 따라 윤곽을 뜬다
   wand(c, w, x, y, L, rot) {
-    const [a, b, d] = get(w, 'wood'), [m1, m2, m3] = get(w, 'metal'); c.save(); c.translate(x, y); c.rotate(-rot); const g = c.createLinearGradient(-L * .02, 0, L * .02, 0); g.addColorStop(0, d); g.addColorStop(.35, a); g.addColorStop(1, d);
-    c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = L * .02; c.shadowOffsetY = L * .012; c.fillStyle = g; c.beginPath(); c.moveTo(-L * .006, -L / 2); c.lineTo(L * .006, -L / 2); c.lineTo(L * .016, L * .14); c.lineTo(L * .021, L / 2); c.lineTo(-L * .021, L / 2); c.lineTo(-L * .016, L * .14); c.closePath(); c.fill(); c.shadowColor = 'transparent';
-    const n = c.createLinearGradient(-L * .026, 0, L * .026, 0); n.addColorStop(0, m3); n.addColorStop(.4, m1); n.addColorStop(.7, m2); n.addColorStop(1, m3); c.fillStyle = n; if (w.grip !== 'plain') for (const z of [.13, .47]) c.fillRect(-L * .025, L * z, L * .05, L * .022); if (w.grip === 'orb') glow(c, 0, L * .52, L * .04, get(w, 'glow')[0], 1); c.strokeStyle = b; c.restore();
+    const [a, , d] = get(w, 'wood'), [m1, m2, m3] = get(w, 'metal'), gem = get(w, 'glow')[0], B = BODY[w.body] || BODY.straight, N = 90, at = u => L * (.10 - .60 * u);          // u: 몸통이 시작되는 곳이 0, 지팡이 끝이 1
+    const P = Array.from({ length: N + 1 }, (_, i) => { const u = i / N; return [L * B.x(u) * bell(u, .06), at(u), L * (.0165 - .0100 * u ** .85 + B.r(u))]; }), shine = r => { const g = c.createLinearGradient(-r, 0, r, 0); g.addColorStop(0, d); g.addColorStop(.35, a); g.addColorStop(1, d); return g; };
+    const metal = c.createLinearGradient(-L * .028, 0, L * .028, 0); metal.addColorStop(0, m3); metal.addColorStop(.4, m1); metal.addColorStop(.7, m2); metal.addColorStop(1, m3); const ring = (z, h, r) => { c.fillStyle = metal; c.beginPath(); c.roundRect(-L * r, L * z, L * r * 2, L * h, L * h * .4); c.fill(); };
+    c.save(); c.translate(x, y); c.rotate(-rot); c.lineJoin = c.lineCap = 'round'; c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = L * .02; c.shadowOffsetY = L * .012; c.fillStyle = shine(L * .02 + Math.max(...P.map(q => Math.abs(q[0]))));
+    c.beginPath(); P.forEach(([o, z, r], i) => c[i ? 'lineTo' : 'moveTo'](o - r, z)); [...P].reverse().forEach(([o, z, r]) => c.lineTo(o + r, z)); c.closePath(); c.fill(); c.fillStyle = shine(L * .02); if (B.thorn) for (let i = 0; i < 9; i++) { const [o, z, r] = P[8 + i * 9], k = i % 2 ? 1 : -1; c.beginPath(); c.moveTo(o + k * r * .5, z + L * .010); c.lineTo(o + k * (r + L * .020), z - L * .016); c.lineTo(o + k * r * .5, z - L * .008); c.fill(); }
+    c.fillRect(-L * .020, L * .10, L * .040, L * .39); c.shadowColor = 'transparent'; c.strokeStyle = d; c.globalAlpha = .55; c.lineWidth = Math.max(1, L * .004);
+    if (B.turn) for (let k = 0; k < B.turn; k++) { const u = .05 + .88 * k / B.turn, p = P[Math.round(u * N)], q = P[Math.min(N, Math.round((u + .045) * N))]; for (const s of B.cross ? [1, -1] : [1]) { c.beginPath(); c.moveTo(p[0] - s * p[2], p[1]); c.lineTo(q[0] + s * q[2], q[1]); c.stroke(); } } if (B.line) for (const k of [-.45, .1, .55]) { c.beginPath(); P.slice(4, N - 4).forEach(([o, z, r], i) => c[i ? 'lineTo' : 'moveTo'](o + r * k, z)); c.stroke(); } c.globalAlpha = 1;
+    if (w.grip === 'wrap') { c.fillStyle = '#3c2014'; c.fillRect(-L * .0215, L * .13, L * .043, L * .34); c.strokeStyle = 'rgba(255,210,170,.22)'; for (let k = 0; k < 12; k++) { const z = L * (.14 + .027 * k); c.beginPath(); c.moveTo(-L * .021, z + L * .010); c.lineTo(L * .021, z - L * .004); c.stroke(); } }
+    if (w.grip === 'snake') { c.lineWidth = L * .011; c.strokeStyle = metal; c.beginPath(); for (let i = 0; i <= 60; i++) { const u = i / 60 * .46, p = P[Math.round(u * N)], q = p[0] + Math.sin(i / 60 * 21) * (p[2] + L * .006); c[i ? 'lineTo' : 'moveTo'](q, at(u)); } c.stroke(); }
+    if (w.grip !== 'plain') { ring(.095, .026, .026); ring(.465, .026, .026); } if (w.grip === 'ring') ring(.43, .010, .024);
+    if (w.grip === 'orb') { glow(c, 0, L * .515, L * .05, gem, .8); c.fillStyle = `rgb(${gem})`; c.beginPath(); c.arc(0, L * .515, L * .028, 0, 7); c.fill(); }
+    if (w.grip === 'moon') { c.strokeStyle = metal; c.lineWidth = L * .016; c.beginPath(); c.arc(0, L * .528, L * .030, Math.PI * .72, Math.PI * 2.28); c.stroke(); c.fillStyle = `rgb(${gem})`; c.beginPath(); c.arc(0, L * .532, L * .012, 0, 7); c.fill(); }
+    if (w.grip === 'shard') { c.fillStyle = `rgb(${gem})`; for (const [k, h] of [[-.5, .038], [.5, .040], [0, .064]]) { c.save(); c.translate(0, L * .488); c.rotate(-k); c.beginPath(); c.moveTo(-L * .013, 0); c.lineTo(-L * .012, L * h * .6); c.lineTo(0, L * h); c.lineTo(L * .012, L * h * .6); c.lineTo(L * .013, 0); c.fill(); c.restore(); } }
+    c.restore();
   }
   thumb(w, X = 300, Y = 120) { const n = document.createElement('canvas'); n.width = X * 2; n.height = Y * 2; const c = n.getContext('2d'), g = c.createRadialGradient(X * .7, Y * .5, 10, X, Y, X * 1.2); g.addColorStop(0, '#8d1c30'); g.addColorStop(1, '#3f0a14'); c.fillStyle = g; c.fillRect(0, 0, X * 2, Y * 2); this.wand(c, w, X, Y, X * 1.72, Math.PI / 2 - .12); return n.toDataURL('image/webp', .86); }
 }

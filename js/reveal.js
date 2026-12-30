@@ -3,7 +3,7 @@ import { ofYear } from './spells.js';
 import { has, free } from './state.js';
 import { mine } from './lab.js';
 import { t, lang } from './lang.js';
-import { esc } from './ui.js';
+import { esc } from './bits.js';
 
 const box = document.querySelector('#card'), LONG = 5000, TILT = 'perspective(1500px) rotateX(36deg)', calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let then = null, timer = 0;
