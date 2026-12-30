@@ -36,9 +36,17 @@ export class Flat {
   async enter(name) { this.want = name; const r = await this.clip(name); if (this.want === name && this.now !== r) { this.now = r; this.seen = 0; } }
   cover() { const a = this.now?.aspect || 1.6, k = this.W / this.H, z = 1 / this.zoom; return k > a ? [z, a / k * z] : [k / a * z, z]; }
   pic(u, v) { const [cx, cy] = this.cover(), k = 1 - 1 / this.zoom; return { x: ((u - .5 - (this.focus[0] - .5) * k) / cx + .5) * this.W, y: (.5 - (v - .5 - (this.focus[1] - .5) * k) / cy) * this.H }; }
+  // 색을 입힌 한 장. 같은 장, 같은 색이면 전에 칠한 것을 다시 쓴다 (사파리에는 canvas filter가 없어 곱하기로 칠한다)
+  ink(s, f, T) {
+    const [w, h] = s.px, q = T.map(v => Math.min(255, Math.round(clamp(v) ** .45 * 32) * 8)), key = `${f}:${q}`, L = s.inks ||= new Map(); let g = L.get(key); if (g) return g;
+    if (L.size > 5) { const [k, old] = L.entries().next().value; L.delete(k); g = old; } else { g = document.createElement('canvas'); g.width = w; g.height = h; }
+    const c = g.getContext('2d'), at = [(f % s.grid[0]) * w, Math.floor(f / s.grid[0]) * h, w, h, 0, 0, w, h]; c.globalCompositeOperation = 'copy'; c.drawImage(s.t, ...at); c.globalCompositeOperation = 'multiply'; c.fillStyle = `rgb(${q})`; c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'destination-in'; c.drawImage(s.t, ...at); L.set(key, g); return g;
+  }
   put(p) {
     const s = this.sprites[p.name]?.got, c = this.c; if (!s) { this.sprite(p.name); return; } const n = s.n, f = Math.floor(p.loop ? ((p.f % n) + n) % n : clamp(p.f || 0, 0, n - 1)), [w, h] = s.px, k = p.h / (p.full ? s.full[1] : h); let [a, b] = p.piv || [.5, .5];
-    if (p.full) { a = (a * s.full[0] - s.at[0]) / w; b = 1 - ((1 - b) * s.full[1] - s.at[1]) / h; } const X = p.stretch || w * k, Y = h * k; c.save(); c.globalAlpha = (p.a ?? 1) * this.seen * (1 - (p.mist || 0) * .6) * (1 - Math.abs(p.melt || 0)); const dim = p.tint ? ((p.tint[0] + p.tint[1] + p.tint[2]) / 3) ** .45 : 1; if (dim < .97) c.filter = `brightness(${dim.toFixed(2)})`; c.translate(p.x, p.y); c.rotate(-(p.rot || 0)); if (p.flip) c.scale(-1, 1); c.drawImage(s.t, (f % s.grid[0]) * w, Math.floor(f / s.grid[0]) * h, w, h, -a * X, -(1 - b) * Y, X, Y); c.restore();
+    if (p.full) { a = (a * s.full[0] - s.at[0]) / w; b = 1 - ((1 - b) * s.full[1] - s.at[1]) / h; } const X = p.stretch || w * k, Y = h * k, m = p.melt || 0, z = m < 0 ? 1 - clamp(-m * 1.6 - .4) : 1, T = p.tint, dyed = T && Math.min(...T) < .97; if (z <= 0) return;
+    c.save(); c.globalAlpha = (p.a ?? 1) * this.seen * (1 - (p.mist || 0) * .6) * (1 - Math.max(0, m)); c.translate(p.x, p.y); c.rotate(-(p.rot || 0)); if (p.flip) c.scale(-1, 1);
+    c.drawImage(dyed ? this.ink(s, f, T) : s.t, dyed ? 0 : (f % s.grid[0]) * w, dyed ? 0 : Math.floor(f / s.grid[0]) * h, w, h * z, -a * X, -(1 - b) * Y, X, Y * z); c.restore();
   }
   frame(o, dt) {
     const { c, W, H, U } = this, r = this.now; this.t += dt; this.seen = Math.min(1, this.seen + dt * 1.6); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.fillStyle = '#080503'; c.fillRect(0, 0, W, H); if (!r) return;
