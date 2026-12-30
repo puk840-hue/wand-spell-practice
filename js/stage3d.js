@@ -55,7 +55,7 @@ const dustF = 'precision mediump float; varying float a; uniform vec3 col; void 
 const spriteV = 'uniform vec4 box; uniform vec2 scr, piv; uniform float rot, flip; varying vec2 v; void main(){ v=vec2(flip>.5?1.-uv.x:uv.x,uv.y); vec2 p=(uv-piv)*box.zw; float c=cos(rot),s=sin(rot); p=vec2(p.x*c-p.y*s,p.x*s+p.y*c)+box.xy; gl_Position=vec4(p/scr*2.-1.,0.,1.); }';
 const spriteF = `precision highp float; varying vec2 v; uniform sampler2D map; uniform vec4 fr; uniform vec2 grid; uniform vec3 tint,fog; uniform float a,mist,wave,time,melt,dpr,lum,raw; uniform vec3 SL[3],SC[3]; ${NOISE}
 vec4 cell(float i,vec2 f){float c=mod(i,grid.x),r=floor(i/grid.x);return texture2D(map,vec2((c+f.x)/grid.x,1.-(r+1.-f.y)/grid.y));}
-void main(){ vec2 f=v; if(wave>0.)f+=vec2(sin(f.y*9.-time*2.6)+.5*sin(f.y*17.+time*3.7),0.)*wave*(1.-f.y)*(1.-f.y); f=clamp(f,.004,.996); vec4 q=mix(cell(fr.x,f),cell(fr.y,f),fr.z); if(q.a<.004)discard; vec3 lt=vec3(0.); vec2 P=gl_FragCoord.xy/dpr; for(int i=0;i<3;i++){ vec2 D=(P-SL[i].xy)*SL[i].z; lt+=SC[i]/(.16+dot(D,D)*2.2); } lt=lum+.95*(1.-exp(-lt*.55)); vec3 c=q.rgb/q.a; c=pow(c,vec3(2.2))*tint*lt; c=mix(c,fog,mist); c=mix(clamp(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),0.,1.),min(c,1.),raw); float al=q.a*a; if(melt>0.){float n=fbm(v*7.+3.);al*=smoothstep(melt*1.25-.2,melt*1.25,n+.08*(1.-melt));} gl_FragColor=vec4(pow(c,vec3(1./2.2)),al); }`;
+void main(){ vec2 f=v; if(wave>0.)f+=vec2(sin(f.y*9.-time*2.6)+.5*sin(f.y*17.+time*3.7),0.)*wave*(1.-f.y)*(1.-f.y); f=clamp(f,.004,.996); vec4 q=mix(cell(fr.x,f),cell(fr.y,f),fr.z); if(q.a<.004)discard; vec3 lt=vec3(0.); vec2 P=gl_FragCoord.xy/dpr; for(int i=0;i<3;i++){ vec2 D=(P-SL[i].xy)*SL[i].z; lt+=SC[i]/(.16+dot(D,D)*2.2); } lt=lum+.95*(1.-exp(-lt*.55)); vec3 c=q.rgb/q.a; c=pow(c,vec3(2.2))*tint*lt; c=mix(c,fog,mist); c=mix(clamp(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),0.,1.),min(c,1.),raw); float al=q.a*a; if(melt>0.){float n=fbm(v*7.+3.);al*=smoothstep(melt*1.25-.2,melt*1.25,n+.08*(1.-melt));} if(melt<0.){float e=v.y+(fbm(v*7.+3.)-.5)*.34+melt*1.6+.40;al*=smoothstep(0.,.02,e);c=mix(c,vec3(.012,.008,.006),1.-smoothstep(.03,.17,e));c+=vec3(1.,.30,.04)*(1.-smoothstep(.015,.05,e));} gl_FragColor=vec4(pow(c,vec3(1./2.2)),al); }`;
 const BLACK = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); BLACK.needsUpdate = true;
 // 방마다 손에 닿는 빛: 주광(key)의 방향·색·세기, 반대편 빛(rim), 주변 반사 세기(env). w: 빛 묶음의 세기
 export const LOOK = {
@@ -132,14 +132,14 @@ export class Stage {
   bg(x, y, z) { const [cx, cy] = this.cover(), u = this.mat.uniforms, s = u.shift.value, t = u.tf.value; return V(((x / this.W - .5) * cx + s.x) * 2 * u.asp.value * t * z, ((.5 - y / this.H) * cy + s.y) * 2 * t * z, -z); }
   pic(u, v) { const [cx, cy] = this.cover(), s = this.mat.uniforms.shift.value; return { x: ((u - .5 - s.x) / cx + .5) * this.W, y: (.5 - (v - .5 - s.y) / cy) * this.H }; }
   tip(x, y, z = DEPTH) { const k = HALF * 2 * z / this.U; return V((x - this.W / 2) * k, (this.H / 2 - y) * k, -z); }
-  // p: { name, x, y(화면 px), h(높이 px), f(몇 번째 장), loop, rot, a, flip, piv:[x,y], full, stretch, tint, lum, raw(그림의 색 그대로: 불꽃), lit, fog, mist, wave, melt }
+  // p: { name, x, y(화면 px), h(높이 px), f(몇 번째 장), loop, rot, a, flip, piv:[x,y], full, stretch, tint, lum, raw(그림의 색 그대로: 불꽃), lit, fog, mist, wave, melt(0~1 얼룩지며 사라짐, 0~-1 아래에서부터 타 올라감) }
   // full: 높이와 기준점을 여백까지 포함한 원래 그림으로 잰다(장마다 크기가 다른 묶음을 맞출 때)
   put(p, o) {
     const s = this.sprites[p.name]?.got; if (!s) { this.sprite(p.name); return; } const u = this.spMat.uniforms, n = s.n, f = p.loop ? ((p.f % n) + n) % n : clamp(p.f || 0, 0, n - 1), i = Math.floor(f), k = p.h / (p.full ? s.full[1] : s.px[1]); let [a, b] = p.piv || [.5, .5]; if (p.full) { a = (a * s.full[0] - s.at[0]) / s.px[0]; b = 1 - ((1 - b) * s.full[1] - s.at[1]) / s.px[1]; if (p.flip) a = 1 - a; }
     u.map.value = s.t; u.grid.value.set(...s.grid); u.fr.value.set(i, p.loop ? (i + 1) % n : Math.min(n - 1, i + 1), f - i, 0); u.box.value.set(p.x, this.H - p.y, p.stretch || k * s.px[0], k * s.px[1]); u.scr.value.set(this.W, this.H); u.piv.value.set(a, b); u.rot.value = p.rot || 0; u.flip.value = p.flip ? 1 : 0; u.a.value = (p.a ?? 1) * this.seen; u.mist.value = p.mist || 0; u.fog.value.set(...(p.fog || [0, 0, 0])); u.wave.value = p.wave || 0; u.melt.value = p.melt || 0; u.time.value = this.t % 1000; u.dpr.value = this.R.getPixelRatio();
     u.lum.value = p.lum ?? 1; u.raw.value = p.raw ? 1 : 0; u.tint.value.set(...(p.tint || [1, 1, 1])); for (let i = 0; i < 3; i++) { const l = o.lights[i]; if (l && l.pow > .01) { const c = rgb(l.col), q = l.pow * (p.lit ?? .5); u.SL.value[i].set(l.x, this.H - l.y, 1 / this.U); u.SC.value[i].set(c[0] * q, c[1] * q, c[2] * q); } else u.SC.value[i].set(0, 0, 0); } this.R.render(this.sp, this.ortho);
   }
-  // o: { tip:{x,y}, wand, arm, pose, lights:[{x,y,z,col,pow}], w:[..], ex, blaze:[{x,y,w,h,s}] }
+  // o: { tip:{x,y}, wand, arm, pose, lights:[{x,y,z,col,pow}], w:[..], ex, blaze:[{x,y,w,h,s,a,top(그림보다 앞)}] }
   frame(o, dt) {
     if (this.lost) return; if (this.due) { this.due = false; this.size(this.W, this.H); }          // 크기를 바꾸면 그림이 지워지므로 그리기 직전에 한다
     const { R, W, H } = this, r = this.now; this.t += dt; const t = this.t, u = this.mat.uniforms; R.clear(); this.seen = Math.min(1, this.seen + dt * 1.6);
@@ -153,9 +153,10 @@ export class Stage {
       R.render(this.back, this.ortho);
       let n = 0; const B = this.box.array, I = this.info.array, put = (x, y, w, h, s, k, a) => { if (n > 109) return; B.set([x / W, 1 - y / H, w / W, h / H], n * 4); I.set([s, k, a], n * 3); n++; };
       const ih = H / u.cover.value.y; r.flames.forEach(([fx, fy, fh, z], i) => { const e = 1 / (1 + z), p = this.pic(fx - u.par.value.x * (e - .2), fy - u.par.value.y * (e - .2)), h = fh * ih * 2.3; put(p.x, p.y + h * .02, h * .9, h, (i * .37) % 1, 0, (o.w?.[r.sets.indexOf('fire')] ?? 1) > .3 ? 1 : 0); });
-      for (const b of o.blaze || []) put(b.x, b.y, b.w, b.h, b.s, 1, b.a ?? 1);
+      for (const b of o.blaze || []) if (!b.top) put(b.x, b.y, b.w, b.h, b.s, 1, b.a ?? 1);
       this.flames.geometry.instanceCount = n; this.box.needsUpdate = this.info.needsUpdate = true; this.flameMat.uniforms.time.value = t % 1000; this.dustMat.uniforms.time.value = t; this.dustMat.uniforms.tip.value.set(px / W, 1 - py / H); R.render(this.fire, this.ortho);
       for (const p of o.sprites || []) this.put(p, o);
+      const front = (o.blaze || []).filter(b => b.top); if (front.length) { n = 0; for (const b of front) put(b.x, b.y, b.w, b.h, b.s, 1, b.a ?? 1); this.flames.geometry.instanceCount = n; this.box.needsUpdate = this.info.needsUpdate = true; this.dust.visible = false; R.render(this.fire, this.ortho); this.dust.visible = true; }          // 그림 앞에서 타는 불
     }
     if (this.arm && o.arm !== false) {
       const A = this.arm, p = o.pose, tip = p ? V(...p.tip) : this.tip(px, py); A.dress(o.wand); A.only(o.only); A.place(tip, p ? p.pivot : { x: .135, y: -.29, z: -.17 }, p?.still ? 9 : dt, p?.roll ?? -.2);

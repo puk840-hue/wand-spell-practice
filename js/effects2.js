@@ -50,6 +50,7 @@ const STR = [[[.241, .45], [.775, .439], [.425, .753], [.575, .757], [.534, .193
 export const clouds = (e, z, part, tint, a) => { const { W, H, u, t } = e, n = Math.max(6, Math.round(W / u * 5)); return Array.from({ length: n }, (_, i) => { const q = (i + .5) / n, dir = q < .5 ? -1 : 1, s = io(z * 1.5 - .5 * ((i * .618) % 1)); return { name: 'cloud', f: i % 3, x: mix(W * .5, W * (q * 1.24 - .12), s) + dir * part * W * .75 + Math.sin(t * .5 + i) * .02 * u, y: H * (.05 + .075 * ((i * .37) % 1)) - part * .08 * H, h: (.30 + .12 * ((i * .53) % 1)) * u * (.35 + .65 * s), tint, lum: .9, lit: .30, a: a * s }; }); };
 export function rain(e, a, n = 150) { const { ctx: c, W, H, u, t } = e; if (a <= 0) return; c.globalCompositeOperation = 'source-over'; c.lineCap = 'round'; for (const [m, w, al, sp] of [[0, .0016, .30, 1.7], [1, .0026, .42, 2.3]]) { c.strokeStyle = `rgba(196,216,238,${al * a})`; c.lineWidth = w * u; c.beginPath(); for (let i = m; i < n; i += 2) { const x = (((i * .6180339) % 1) * 1.16 - .04) * W, y = (((i * .7548777) % 1) + t * sp) % 1 * 1.1 * H, l = (.035 + .02 * m) * u; if (y < .13 * H) continue; c.moveTo(x - y * .06, y); c.lineTo(x - (y + l) * .06, y + l); } c.stroke(); } }
 
+export { solo, floor, spot, doll, shade, man, loop, puff, smoke, bubble, strands, rings, RUNES, NOTE, FOOT, DOLL };          // effects3.js, effects4.js에서도 쓴다
 export const MORE = {
   /* ---------- 1학년 ---------- */
   // 회오리바람이 낙엽을 감아올린다

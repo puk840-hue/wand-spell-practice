@@ -3,6 +3,8 @@
 //      bare(미션을 해결할 때: 장면을 가리는 소품은 빼고 빛만), aim(미션에서 과녁을 향해 쓴 것) }
 import { TAU, rnd, clamp, mix, ease, io, fade, glow, spawn, burst, move, sparks, dots, beam, at, shape, lamp3, hit, shot, ring, picture } from './draw.js';
 import { MORE } from './effects2.js';
+import { LAB1 } from './effects3.js';
+import { LAB2 } from './effects4.js';
 export * from './draw.js';
 
 // f: 캔버스에 그리는 부분, s: 무대에 넘기는 부분 { lights, sprites, blaze, ex(방의 밝기), tip(지팡이 끝 빛), cam(시점: 확대, 가로, 세로) }
@@ -140,7 +142,7 @@ const FX = {
     if (p) { spawn(e, 170, () => ({ x: p.x - rnd(-.18, .34) * u, y: p.y + rnd(-.10, .30) * u, vx: rnd(-.14, .02) * u, vy: rnd(-.06, .05) * u, l: rnd(.8, 2), r: rnd(.006, .022) * u, c: '165,212,255' })); glow(c, p.x, p.y, .70 * u, '150,205,255', .30 * a); glow(c, p.x + .16 * u, p.y - .18 * u, .26 * u, '215,235,255', .22 * a); }
     move(e, 0, .8); dots(e, .42 * a);
   }, s(e) { const { u, t, k } = e, a = fade(k, .05, .14), p = this.at(e); return { ex: 1 - .42 * a, tip: { col: '190,220,255', pow: .5 + 4 * clamp(t) * clamp((2.2 - t) / 1.2) }, lights: p ? [lamp3(p.x, p.y, '165,205,255', 7 * a, 1.7)] : [], sprites: p ? [{ name: 'stag', x: p.x, y: p.y, h: .86 * u, f: t * 11, loop: 1, a, lum: 1.45, lit: 0, tint: [.86, .96, 1.12], rot: Math.sin(t * 4.3) * .03 }] : [] }; } },
-  ...MORE,
+  ...MORE, ...LAB1, ...LAB2,
 };
 
 export class Effects {

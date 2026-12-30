@@ -38,7 +38,7 @@ export class Flat {
   pic(u, v) { const [cx, cy] = this.cover(), k = 1 - 1 / this.zoom; return { x: ((u - .5 - (this.focus[0] - .5) * k) / cx + .5) * this.W, y: (.5 - (v - .5 - (this.focus[1] - .5) * k) / cy) * this.H }; }
   put(p) {
     const s = this.sprites[p.name]?.got, c = this.c; if (!s) { this.sprite(p.name); return; } const n = s.n, f = Math.floor(p.loop ? ((p.f % n) + n) % n : clamp(p.f || 0, 0, n - 1)), [w, h] = s.px, k = p.h / (p.full ? s.full[1] : h); let [a, b] = p.piv || [.5, .5];
-    if (p.full) { a = (a * s.full[0] - s.at[0]) / w; b = 1 - ((1 - b) * s.full[1] - s.at[1]) / h; } const X = p.stretch || w * k, Y = h * k; c.save(); c.globalAlpha = (p.a ?? 1) * this.seen * (1 - (p.mist || 0) * .6) * (1 - (p.melt || 0)); const dim = p.tint ? ((p.tint[0] + p.tint[1] + p.tint[2]) / 3) ** .45 : 1; if (dim < .97) c.filter = `brightness(${dim.toFixed(2)})`; c.translate(p.x, p.y); c.rotate(-(p.rot || 0)); if (p.flip) c.scale(-1, 1); c.drawImage(s.t, (f % s.grid[0]) * w, Math.floor(f / s.grid[0]) * h, w, h, -a * X, -(1 - b) * Y, X, Y); c.restore();
+    if (p.full) { a = (a * s.full[0] - s.at[0]) / w; b = 1 - ((1 - b) * s.full[1] - s.at[1]) / h; } const X = p.stretch || w * k, Y = h * k; c.save(); c.globalAlpha = (p.a ?? 1) * this.seen * (1 - (p.mist || 0) * .6) * (1 - Math.abs(p.melt || 0)); const dim = p.tint ? ((p.tint[0] + p.tint[1] + p.tint[2]) / 3) ** .45 : 1; if (dim < .97) c.filter = `brightness(${dim.toFixed(2)})`; c.translate(p.x, p.y); c.rotate(-(p.rot || 0)); if (p.flip) c.scale(-1, 1); c.drawImage(s.t, (f % s.grid[0]) * w, Math.floor(f / s.grid[0]) * h, w, h, -a * X, -(1 - b) * Y, X, Y); c.restore();
   }
   frame(o, dt) {
     const { c, W, H, U } = this, r = this.now; this.t += dt; this.seen = Math.min(1, this.seen + dt * 1.6); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.fillStyle = '#080503'; c.fillRect(0, 0, W, H); if (!r) return;
@@ -49,8 +49,8 @@ export class Flat {
     if (m && q.a !== 0) { const f = q.loop ? Math.floor(((q.f % m.n) + m.n) % m.n) : Math.round(clamp(q.f) * (m.n - 1)), cw = K.width / m.grid[0], ch = K.height / m.grid[1], [x0, y0, x1, y1] = m.crop; c.globalAlpha = q.a ?? 1; c.drawImage(K, (f % m.grid[0]) * cw, Math.floor(f / m.grid[0]) * ch, cw, ch, a.x + x0 * w, a.y + (1 - y1) * h, (x1 - x0) * w, (y1 - y0) * h); }
     c.globalAlpha = clamp(1 - (o.ex ?? 1) * this.seen); if (c.globalAlpha > .01) { c.fillStyle = '#080503'; c.fillRect(0, 0, W, H); } c.globalAlpha = 1; c.globalCompositeOperation = 'lighter';
     if ((o.w?.[1] ?? 1) > .3) for (const [u, v, fh] of r.flames) { const p = this.pic(u, v), s = fh * h; glow(c, p.x, p.y - s * .4, s * 2.4, '255,140,50', .35 * fl); glow(c, p.x, p.y - s * .4, s * .7, '255,226,150', .9); }
-    for (const l of o.lights) glow(c, l.x, l.y, U * .5, l.col, Math.min(.5, l.pow * .06)); for (const f of o.blaze || []) flame(c, f, this.t);
-    c.globalCompositeOperation = 'source-over'; for (const p of o.sprites || []) this.put(p); if (o.show) this.wand(c, o.wand, o.show.x, o.show.y, o.show.len, o.show.rot);
+    for (const l of o.lights) glow(c, l.x, l.y, U * .5, l.col, Math.min(.5, l.pow * .06)); for (const f of o.blaze || []) if (!f.top) flame(c, f, this.t);
+    c.globalCompositeOperation = 'source-over'; for (const p of o.sprites || []) this.put(p); for (const f of o.blaze || []) if (f.top) flame(c, f, this.t); if (o.show) this.wand(c, o.wand, o.show.x, o.show.y, o.show.len, o.show.rot);
     if (this.hand && o.arm !== false) { const s = U * 1.5, k = s / this.hand.width; c.save(); c.translate(o.tip.x, o.tip.y); if (o.wand.hand === 'left') c.scale(-1, 1); c.drawImage(this.hand, -TIP[0] * s, -TIP[1] * this.hand.height * k, s, this.hand.height * k); c.restore(); }
   }
   // 손잡이가 아래로 가게 세운 지팡이. (x, y)는 가운데
